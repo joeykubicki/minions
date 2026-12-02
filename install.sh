@@ -3,6 +3,8 @@
 #
 #   ./install.sh <project-dir>                  install the core kit
 #   ./install.sh <project-dir> --add <name>...  add optional agents or add-ons from library/
+#   ./install.sh <project-dir> --upgrade        update the project's kit files to this version
+#                              [--dry-run]      (keeps your edits; see tools/upgrade.py)
 #   ./install.sh --list                         list optional agents and add-ons
 set -euo pipefail
 
@@ -10,7 +12,7 @@ KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(tr -d '[:space:]' < "$KIT_DIR/VERSION")"
 
 usage() {
-  sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
 }
 
@@ -44,42 +46,7 @@ add_addon() {
     echo "  python3 not found: merge $src/settings.json into .claude/settings.json by hand"
     return 0
   fi
-  python3 - "$src/settings.json" "$TARGET/.claude/settings.json" <<'PY'
-import json, os, sys
-fragment_path, settings_path = sys.argv[1], sys.argv[2]
-with open(fragment_path) as f:
-    fragment = json.load(f)
-settings = {}
-if os.path.exists(settings_path):
-    try:
-        with open(settings_path) as f:
-            settings = json.load(f)
-    except ValueError:
-        print("  could not parse .claude/settings.json; add these settings by hand:")
-        print(json.dumps(fragment, indent=2))
-        sys.exit(0)
-for event, groups in fragment.get("hooks", {}).items():
-    current = settings.setdefault("hooks", {}).setdefault(event, [])
-    have = {h.get("command") for g in current for h in g.get("hooks", [])}
-    for group in groups:
-        if all(h.get("command") in have for h in group.get("hooks", [])):
-            print(f"  skip (exists): {event} hook in .claude/settings.json")
-            continue
-        current.append(group)
-        print(f"  merged: {event} hook into .claude/settings.json")
-for kind, rules in fragment.get("permissions", {}).items():
-    current = settings.setdefault("permissions", {}).setdefault(kind, [])
-    for rule in rules:
-        if rule in current:
-            print(f"  skip (exists): {kind} rule {rule}")
-            continue
-        current.append(rule)
-        print(f"  merged: {kind} rule {rule} into .claude/settings.json")
-os.makedirs(os.path.dirname(settings_path), exist_ok=True)
-with open(settings_path, "w") as f:
-    json.dump(settings, f, indent=2)
-    f.write("\n")
-PY
+  python3 "$KIT_DIR/tools/merge_settings.py" "$src/settings.json" "$TARGET/.claude/settings.json"
   echo "  next: read library/addons/$name/README.md in the kit"
 }
 
@@ -91,6 +58,20 @@ TARGET="$1"; shift
 [ -d "$TARGET" ] || { echo "error: directory not found: $TARGET" >&2; exit 1; }
 TARGET="$(cd "$TARGET" && pwd)"
 [ "$TARGET" != "$KIT_DIR" ] || { echo "error: target is the kit itself" >&2; exit 1; }
+
+# --- upgrade an installed project ----------------------------------------------
+if [ "${1:-}" = "--upgrade" ]; then
+  shift
+  dry=""
+  case "${1:-}" in --dry-run) dry="--dry-run"; shift ;; "") ;; *) usage ;; esac
+  [ $# -eq 0 ] || usage
+  command -v python3 >/dev/null 2>&1 || { echo "error: --upgrade needs python3" >&2; exit 1; }
+  git -C "$KIT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    || { echo "error: --upgrade needs the kit as a git clone (it reads the kit's history)" >&2; exit 1; }
+  [ -f "$TARGET/docs/ai/MINIONS.md" ] \
+    || { echo "error: $TARGET has no docs/ai/MINIONS.md; install the kit first" >&2; exit 1; }
+  exec python3 "$KIT_DIR/tools/upgrade.py" "$KIT_DIR" "$TARGET" $dry
+fi
 
 # --- add library agents and add-ons ---------------------------------------------
 if [ "${1:-}" = "--add" ]; then

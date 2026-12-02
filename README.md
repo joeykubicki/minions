@@ -84,7 +84,8 @@ The `usage-tracking` add-on records how many tokens and how much active time wen
 | `template/` | Exactly what `install.sh` copies into a project |
 | `library/agents/` | Optional specialists, added per project with `--add` ([index](library/README.md)) |
 | `library/addons/` | Optional add-ons with their own files and hooks, also added with `--add` |
-| `install.sh` | No-overwrite installer |
+| `install.sh` | No-overwrite installer, plus `--upgrade` |
+| `tools/` | The upgrade logic and the shared settings merge, in Python |
 | [DESIGN.md](DESIGN.md) | Why it's built this way, how Claude Code loads these files, and a style guide for writing agents and skills |
 | [ROADMAP.md](ROADMAP.md) | v1 criteria and the improvement backlog |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
@@ -94,7 +95,21 @@ The `usage-tracking` add-on records how many tokens and how much active time wen
 1. While working in a project, when an agent or skill gets something wrong or misses something, Claude (or you) adds a line to that project's `docs/ai/MINIONS.md` under **Feedback for the kit**.
 2. Every so often, collect those notes and apply the good ones here. Opening Claude Code in this repo works well for that.
 3. Bump `VERSION` and add a `CHANGELOG.md` entry.
-4. Upgrading an existing project is manual for now: `diff -ru template/ ~/code/my-project/`, then copy over what you want. An `--upgrade` mode is on the roadmap.
+4. Upgrade each project: `./install.sh ~/code/my-project --upgrade`. Add `--dry-run` first to preview.
+
+## Upgrading a project
+`--upgrade` brings a project's kit files up to the kit's current version without losing your edits. It reads the kit's git history, so the kit must be a git clone. For each kit file in the project:
+
+| The project's copy… | What happens |
+| --- | --- |
+| matches the kit's current version | nothing |
+| matches an older kit version (never edited) | replaced with the current version |
+| was edited, and the kit changed other lines | merged: your edits are kept, and the kit's change is added |
+| was edited, and the kit changed the same lines | left alone and listed, with the command that shows the kit's change |
+
+- **Never merged automatically:** `CLAUDE.md`, `AGENTS.md` and `.claude/settings.json`. They're only reported. `docs/project/*` is never touched, and `docs/ai/MINIONS.md` only gets its version line updated.
+- **Missing kit files aren't added back.** If the project's "Local customizations" in `MINIONS.md` mentions a missing file, it counts as removed on purpose. Otherwise it's listed as new in the kit, for you to copy if you want it. New files of an add-on the project already uses are added, since the add-on may need them.
+- Review the result with `git diff` and run the project's checks before committing.
 
 ## Requirements
 - [Claude Code](https://code.claude.com/docs). Agents and skills use its native `.claude/agents` and `.claude/skills` formats.

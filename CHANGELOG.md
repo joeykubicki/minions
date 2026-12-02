@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 2026-12-02
+**Added**
+- **`install.sh <project> --upgrade [--dry-run]`** brings a project's kit files up to the current kit version without losing local edits. It reads the kit's git history, so it needs no record of what was installed and works on projects installed before this version. Per file:
+  - already current: nothing changes
+  - an untouched older version: replaced
+  - edited here: three-way merged with the kit's change since the version it started from, or listed for a manual merge if the changes overlap
+  - `CLAUDE.md`, `AGENTS.md` and `.claude/settings.json` are never merged automatically, and `docs/project/*` is never touched
+  - missing kit files aren't added back. They count as removed on purpose if `MINIONS.md`'s "Local customizations" mentions them; otherwise they're listed as new in the kit
+  - add-ons in use get their new files and settings
+  - `MINIONS.md` records the new version and the date of the upgrade
+  Tested on a project installed from v0.3.1 and customized, on an add-on upgrade, and as a dry run on api-lab, where it recognized all 9 files that project removed on purpose. Asked for after two manual upgrades of api-lab.
+
+**Changed**
+- The settings merge that `install.sh --add` ran inline moved to `tools/merge_settings.py`, shared with `--upgrade`.
+- The template `CLAUDE.md` explains what the "Local customizations" log is now for: it explains your edits, and it tells the upgrade which kit files you removed on purpose.
+
 ## 0.4.0 — 2026-12-02
 **Added**
 - **`codex-review` add-on** (`./install.sh <project> --add codex-review`). It runs Codex as the independent reviewer from Claude's session, replacing the copy-paste handoff for people who have Codex. Motivated by api-lab, where Codex requested changes on 16 of 34 first-round code reviews, each of them a manual round-trip.

@@ -48,7 +48,7 @@ Claude Code plugins can package agents and skills, install them from a GitHub re
 
 Per-project tweaks are expected, not a failure. The project's `CLAUDE.md` lets Claude propose changes to its agents and skills when something about the project calls for it, with a reason and your approval. Each change is logged under "Local customizations" in `docs/ai/MINIONS.md`, and lessons that apply to any project go under "Feedback for the kit." Any future plugin version has to keep this ability, e.g. a plugin provides the defaults and the project's `.claude/agents/` overrides them, since project agents take precedence over plugin agents.
 
-The cost is drift: projects don't get kit improvements automatically. `docs/ai/MINIONS.md` records the installed version to make manual upgrades easier. Revisit once the agents stabilize (see ROADMAP).
+The cost is drift: projects don't get kit improvements automatically. `install.sh --upgrade` reduces it. It tells a project's edits apart from old kit versions using the kit's git history, so it can update untouched files and three-way merge edited ones, with no record of what was installed. `docs/ai/MINIONS.md` records the installed version, and its "Local customizations" section tells the upgrade which kit files were removed on purpose. Revisit once the agents stabilize (see ROADMAP).
 
 ## Style guide for agents and skills
 Agent files (`template/.claude/agents/`, `library/agents/`):
