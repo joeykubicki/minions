@@ -77,9 +77,13 @@ else
   [ "$npos" -eq 1 ] || die "usage: review.sh design <doc>"
   doc="${positional[0]}"
   [ -f "$doc" ] || die "file not found: $doc"
-  head="$(git rev-parse HEAD)"
-  scope="the design in \`$doc\`, against the code at commit $head plus any uncommitted changes."
-  label="\`$doc\` at \`$head\`"
+  if head="$(git rev-parse --verify --quiet HEAD)"; then
+    scope="the design in \`$doc\`, against the code at commit $head plus any uncommitted changes."
+    label="\`$doc\` at \`$head\`"
+  else
+    scope="the design in \`$doc\`. The repository has no commits yet, so review it against the files in the working tree."
+    label="\`$doc\` (no commits yet)"
+  fi
 fi
 
 ctx=""; ctx_list=""
