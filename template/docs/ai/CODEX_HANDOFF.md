@@ -20,4 +20,4 @@ Paste the raw findings and the reviewed revision into Claude. Ask Claude to:
 2. Fix accepted blockers, add regression tests, and report the new revision.
 3. Send the changed diff back for re-review if the fixes were non-trivial.
 
-**Stop rule:** after two fix-and-review cycles with an unresolved high-severity disagreement, escalate to the human instead of looping.
+**Stop rule:** two fix-and-review cycles at most. The one exception is a P0 or P1 whose fix the second review found incomplete: it gets a third cycle, limited to that fix. If a high-severity disagreement is still unresolved after that, escalate to the human instead of looping.

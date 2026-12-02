@@ -9,6 +9,7 @@
 - `install.sh` merges an add-on's permission rules (`allow`, `ask`, `deny`) into `.claude/settings.json`, as well as its hooks, without duplicating them.
 
 **Changed**
+- Independent reviews still stop after two rounds, but a P0 or P1 fix that round 2 found incomplete now gets a third round, limited to that fix (`/codex-review` and `CODEX_HANDOFF.md`). Evidence: in api-lab, 4 of 16 second-round code reviews still asked for changes. One was a Blocker, and under the old cap its final fix shipped without another review.
 - `/review-change`, `/feature-delivery`, `CLAUDE.md` and `CODEX_HANDOFF.md` use `/codex-review` for the Tier 3 independent review when it's installed. Otherwise they fall back to the manual handoff, as before.
 
 ## 0.3.1 — 2026-12-02
