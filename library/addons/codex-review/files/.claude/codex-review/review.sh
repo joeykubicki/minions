@@ -7,12 +7,16 @@
 #
 # Options (paths are relative to the project root):
 #   --context <path>   a file the reviewer should also read, such as the task record (repeatable)
-#   --out <path>       where to write the review (default: .claude/codex-review/runs/<time>-<kind>.md)
+#   --out <path>       where to write the review (default: .claude/codex-review/runs/<run>/review.md)
 #   --print-prompt     print the prompt and stop, without running Codex (works without Codex, e.g. to paste elsewhere)
+#
+# Environment: CODEX_REVIEW_MODEL picks the model (default: Codex's default); CODEX_REVIEW_EFFORT the
+# reasoning effort (default: high).
 #
 # Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed or not signed in.
 #
-# Codex runs in a read-only sandbox and is never asked for approval. The prompt is fixed:
+# Codex runs in a read-only sandbox with every MCP server, plugin and app turned off, and is never
+# asked for approval. The prompt is fixed:
 # code-review.md or design-review.md next to this script. Callers pass only revisions and
 # paths, so the reviewer never sees the implementer's case for the change.
 set -euo pipefail
@@ -95,17 +99,29 @@ done < "$HERE/$kind-review.md"
 if [ "$print_only" -eq 1 ]; then printf '%s' "$prompt"; exit 0; fi
 check >/dev/null || { check; exit 3; }
 
-stamp="$(date +%Y%m%d-%H%M%S)"
-out="${out:-.claude/codex-review/runs/$stamp-$kind.md}"
-log=".claude/codex-review/runs/$stamp-$kind.log"
-mkdir -p "$(dirname "$out")" "$(dirname "$log")"
+# One directory per run, so reviews started at the same moment never share files.
+mkdir -p .claude/codex-review/runs
+run="$(mktemp -d ".claude/codex-review/runs/$(date +%Y%m%d-%H%M%S)-$kind.XXXX")"
+out="${out:-$run/review.md}"
+log="$run/session.log"
+mkdir -p "$(dirname "$out")"
 msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
 trap 'rm -f "$msg"' EXIT
 
 echo "Running a Codex $kind review of $label (read-only). This usually takes 1-10 minutes." >&2
+# The sandbox covers shell commands only, so also shut out every tool that isn't built in:
+# no user config (its MCP servers, plugins, hooks and rules), and no account apps, plugins,
+# browser or computer use. Verified with codex-cli 0.173.0 (see the add-on's README).
+args=(exec -C "$ROOT" -s read-only -c 'approval_policy="never"'
+  --ignore-user-config --ignore-rules
+  --disable apps --disable plugins --disable remote_plugin --disable computer_use
+  --disable browser_use --disable browser_use_external --disable hooks
+  --disable image_generation --disable skill_mcp_dependency_install
+  -c "model_reasoning_effort=\"${CODEX_REVIEW_EFFORT:-high}\""
+  --ephemeral --color never -o "$msg")
+[ -z "${CODEX_REVIEW_MODEL:-}" ] || args+=(-m "$CODEX_REVIEW_MODEL")
 status=0
-printf '%s' "$prompt" | codex exec -C "$ROOT" -s read-only -c 'approval_policy="never"' \
-  --ephemeral --color never -o "$msg" - >"$log" 2>&1 || status=$?
+printf '%s' "$prompt" | codex "${args[@]}" - >"$log" 2>&1 || status=$?
 
 if [ "$status" -ne 0 ] || [ ! -s "$msg" ]; then
   echo "Codex failed (exit $status). Last lines of $log:" >&2
@@ -114,13 +130,14 @@ if [ "$status" -ne 0 ] || [ ! -s "$msg" ]; then
 fi
 
 model="$(sed -n 's/^model: //p' "$log" | head -1)"
+effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
 {
   echo "# Codex $kind review"
   echo
   echo "- Scope: $label"
   [ -z "$ctx_list" ] || echo "- Context: $ctx_list"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
-  echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}, read-only sandbox"
+  echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}${effort:+ ($effort effort)}, read-only, no integrations"
   echo "- Full session log (local only): \`$log\`"
   echo
   echo "Codex's final message, verbatim:"
@@ -131,6 +148,11 @@ model="$(sed -n 's/^model: //p' "$log" | head -1)"
   echo
 } >"$out"
 
-verdict="$(grep -oE 'Verdict: (PASS WITH FOLLOW-UPS|PASS|CHANGES REQUIRED|INCOMPLETE)' "$msg" | tail -1 || true)"
+# The verdict must be the message's last non-empty line, exactly; anything else counts as INCOMPLETE.
+last="$(awk 'NF { line = $0 } END { print line }' "$msg" | tr -d '`*' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+case "$last" in
+  "Verdict: PASS"|"Verdict: PASS WITH FOLLOW-UPS"|"Verdict: CHANGES REQUIRED"|"Verdict: INCOMPLETE") verdict="$last" ;;
+  *) verdict="" ;;
+esac
 echo "Review written to $out"
-echo "${verdict:-Verdict: none found (treat the review as INCOMPLETE)}"
+echo "${verdict:-Verdict: none on the last line (treat the review as INCOMPLETE)}"

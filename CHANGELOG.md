@@ -4,7 +4,8 @@
 **Added**
 - **`codex-review` add-on** (`./install.sh <project> --add codex-review`). It runs Codex as the independent reviewer from Claude's session, replacing the copy-paste handoff for people who have Codex. Motivated by api-lab, where Codex requested changes on 16 of 34 first-round code reviews, each of them a manual round-trip.
   - `/codex-review code <base> [<target>]` and `/codex-review design <doc>`. Claude shows Codex's findings verbatim, responds to each one, sends any rejected P0/P1 to the human, and stops after two rounds.
-  - `.claude/codex-review/review.sh` runs `codex exec` in a read-only sandbox with a fixed prompt. Claude passes only revisions and paths. Verified that the sandbox blocks writes. `--print-prompt` gives the prompt for use with any other reviewer.
+  - `.claude/codex-review/review.sh` runs `codex exec` with a fixed prompt. Claude passes only revisions and paths. `--print-prompt` gives the prompt for use with any other reviewer.
+  - Codex reviewed the add-on itself before release, and its three findings were fixed. (1) The read-only sandbox only covers shell commands, so MCP servers, plugins and account apps could still write. The script now ignores the user's Codex config and turns those off; tested that shell writes and `apply_patch` fail and only built-in tools remain. (2) A verdict quoted mid-sentence could be read as a pass, so the verdict must now be the exact last line. (3) Two runs started in the same second shared files, so each run now gets its own folder.
 - `install.sh` merges an add-on's permission rules (`allow`, `ask`, `deny`) into `.claude/settings.json`, as well as its hooks, without duplicating them.
 
 **Changed**
