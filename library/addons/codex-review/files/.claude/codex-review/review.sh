@@ -68,6 +68,9 @@ if [ "$kind" = code ]; then
   if [ "$npos" -eq 2 ]; then
     target="$(git rev-parse --verify --quiet "${positional[1]}^{commit}")" || die "not a revision: ${positional[1]}"
     scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them, and read the code around them."
+    if [ "$target" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
+      scope="$scope The files on disk aren't that commit, so read every file as it is at the target, with \`git show $target:<path>\`, never from disk."
+    fi
     label="\`$base..$target\`"
   else
     scope="the changes from commit $base to the current working tree, untracked files included. Run \`git diff $base\` and \`git status --short\`, read untracked files directly, and read the code around the changes."
@@ -101,6 +104,20 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$HERE/$kind-review.md"
 
 if [ "$print_only" -eq 1 ]; then printf '%s' "$prompt"; exit 0; fi
+
+if [ -n "$out" ] && { [ -e "$out" ] || [ -L "$out" ]; }; then
+  die "won't overwrite $out: choose a new --out path (e.g. the next round's file)"
+fi
+
+# A change that edits this script or its prompts would be reviewed by its own edited reviewer.
+# That can't be fixed from inside the change, so say so loudly in the review itself.
+self_review=""
+reviewer_files=".claude/codex-review"
+if [ -n "$(git status --porcelain -- "$reviewer_files")" ]; then
+  self_review="the reviewer's files ($reviewer_files) have uncommitted edits"
+elif [ "$kind" = code ] && [ -n "$(git diff --name-only "$base" ${target:+"$target"} -- "$reviewer_files")" ]; then
+  self_review="the change under review edits the reviewer's own files ($reviewer_files)"
+fi
 check >/dev/null || { check; exit 3; }
 
 # --ignore-user-config doesn't skip system or managed Codex config. If those add MCP servers,
@@ -138,7 +155,7 @@ args=(exec -C "$ROOT" -s read-only -c 'approval_policy="never"'
 
 # Ignoring the user config would also drop where the login is stored (e.g. the OS keyring), so keep that one setting.
 store="$(sed -n 's/^[[:space:]]*cli_auth_credentials_store[[:space:]]*=[[:space:]]*"\([a-z_]*\)".*/\1/p' \
-  "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null | head -1)"
+  "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null | head -1 || true)"
 [ -z "$store" ] || args+=(-c "cli_auth_credentials_store=\"$store\"")
 
 status=0
@@ -155,6 +172,7 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
 {
   echo "# Codex $kind review"
   echo
+  [ -z "$self_review" ] || echo "- **Not fully independent:** $self_review, so this review ran with those edited versions. Check those files yourself."
   echo "- Scope: $label"
   [ -z "$ctx_list" ] || echo "- Context: $ctx_list"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
@@ -177,4 +195,5 @@ case "$last" in
   *) verdict="" ;;
 esac
 echo "Review written to $out"
+[ -z "$self_review" ] || echo "WARNING: not fully independent: $self_review."
 echo "${verdict:-Verdict: none on the last line (treat the review as INCOMPLETE)}"
