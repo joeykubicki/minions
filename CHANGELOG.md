@@ -8,6 +8,9 @@ Fixes found while planning the install into an existing project (api-lab) that a
 - `install.sh` no longer tells you to import an existing `AGENTS.md` into `CLAUDE.md` without checking it first. Some projects write `AGENTS.md` for Codex alone. In api-lab it tells Codex it is "a reviewer here, not an author", which Claude would then follow too. The installer now asks you to check, and if `AGENTS.md` was kept and is already imported, it says so.
 - The README and installer no longer tell you to check `/agents`. Recent Claude Code versions removed that wizard, so they say to ask Claude which subagents it can use instead.
 
+**Changed**
+- `CLAUDE.md` tells the lead to send reviews to `code-reviewer` or `security-engineer`, never to Claude Code's built-in `fork` or general-purpose agents. A fork starts with the lead's conversation, so it isn't fresh eyes, and general-purpose agents can edit files.
+
 ## 0.3.0 — 2026-11-18
 **Added**
 - **`usage-tracking` add-on** (`./install.sh <project> --add usage-tracking`). It measures the Claude Code work that went into a project: tokens first, then active time and an API-equivalent cost estimate.
