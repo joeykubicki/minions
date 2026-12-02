@@ -112,6 +112,7 @@ fi
 echo "Installing minions v$VERSION into $TARGET"
 echo
 copied=0; skipped=0
+agents_md_existed=0; [ -e "$TARGET/AGENTS.md" ] && agents_md_existed=1
 cd "$KIT_DIR/template"
 while IFS= read -r rel; do
   rel="${rel#./}"
@@ -142,9 +143,16 @@ if [ "$skipped" -gt 0 ]; then
   echo "or ask Claude to merge the kit's version of a specific file into yours."
   if [ -f "$TARGET/CLAUDE.md" ] && ! grep -q '@AGENTS.md' "$TARGET/CLAUDE.md"; then
     echo
-    echo "IMPORTANT: your existing CLAUDE.md does not import AGENTS.md. Add this as its first line:"
+    echo "IMPORTANT: your existing CLAUDE.md does not import AGENTS.md, so Claude won't see its rules."
+    echo "If your AGENTS.md is meant for Claude too, add this as CLAUDE.md's first line:"
     echo "  @AGENTS.md"
-    echo "and merge in the 'Claude Code: lead engineer' section from template/CLAUDE.md."
+    echo "If it's written for another tool alone (e.g. it gives Codex a reviewer role), don't import it:"
+    echo "copy the 'Operating rules' you want from template/AGENTS.md into CLAUDE.md instead."
+    echo "Then merge in what fits from the 'Claude Code: lead engineer' section of template/CLAUDE.md."
+  elif [ "$agents_md_existed" -eq 1 ]; then
+    echo
+    echo "NOTE: your existing AGENTS.md was kept, and CLAUDE.md imports it, so Claude and every"
+    echo "subagent will follow it. Check that it's written for Claude too, not for another tool alone."
   fi
 fi
 cat <<EOF
