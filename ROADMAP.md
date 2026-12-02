@@ -13,13 +13,8 @@ The kit is "v1" when it's been used for real, not just written. Check these off:
 - [x] Repo public on GitHub (https://github.com/joeykubicki/minions).
 
 ## Next up (small, high value)
-- **`codex-review` add-on (v0.4.0):** automate the independent review for users who have Codex, and keep the manual handoff for everyone else. Evidence: in api-lab, Codex requested changes on 16 of 34 first-round code reviews, across 81 manual round-trips.
-  - A script runs `codex exec` in a read-only sandbox, with a fixed prompt template and the revisions filled in. It saves Codex's raw output to a file. Claude never writes or summarizes the prompt.
-  - A `/codex-review` skill covers design and code reviews, with the existing two-round limit. `/review-change` and `/feature-delivery` use it when it's installed, and otherwise fall back to `CODEX_HANDOFF.md` and mark the review pending.
-  - Required at Tier 3 when installed, optional at Tier 2. Opt-in, because each review sends code to OpenAI and uses the user's Codex quota.
-  - Claude records what happens to every finding, and a rejected P0/P1 goes to the human (api-lab's D-001 rule).
-  - Pilot in api-lab: run `code-reviewer` and Codex on the same changes and compare findings, to decide how widely Codex is worth using.
-  - Check the current `codex exec` flags when building. The CLI wasn't installed on the dev machine when this was planned.
+- ~~**`codex-review` add-on (v0.4.0):**~~ Shipped ([README](library/addons/codex-review/README.md)).
+  - **Pilot in api-lab:** run `code-reviewer` and `/codex-review` on the same changes for a few threads and compare findings, to decide whether Codex is worth using beyond Tier 3.
 - **Installs into projects with their own AI setup:** `install.sh` installs the whole core or nothing. api-lab needed 13 files removed by hand. Add `--only <paths>`, or an "existing process" mode that installs just the agents, `ROUTING.md`, `REVIEW_PROTOCOL.md` and `MINIONS.md`.
 - **Overlap with Claude Code's built-ins:** check whether the lead uses the built-in `Plan` agent instead of `system-architect`, `/code-review` instead of `/review-change`, or `/security-review` instead of `security-engineer`. Cut or merge kit pieces the built-ins already cover. Decide this together with `codex-review`, since both change what "review this" does.
 - **`--upgrade` mode for `install.sh`:** show diffs for kit-owned files (`.claude/agents`, `.claude/skills`, `docs/ai/*`) and update them, never touching `docs/project/*` or `AGENTS.md`.

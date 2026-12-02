@@ -1,6 +1,6 @@
 # Independent review handoff (Codex or another tool)
 
-**Optional; recommended for Tier 3.** A review from a *different* model or tool catches blind spots that Claude reviewing Claude's own work won't. Codex is the default suggestion because it reads the same `AGENTS.md`. Any other capable reviewer, or a human, works too.
+**Optional; recommended for Tier 3.** This is the manual path. If the kit's `codex-review` add-on is installed, `/codex-review` runs Codex from Claude's session instead, with prompts based on the ones below. A review from a *different* model or tool catches blind spots that Claude reviewing Claude's own work won't. Codex is the default suggestion because it reads the same `AGENTS.md`. Any other capable reviewer, or a human, works too.
 
 How to run it:
 - Open the reviewer in a **separate session** against the same repo, a pinned branch, or a worktree.

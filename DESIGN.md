@@ -38,7 +38,7 @@ Verified against the Claude Code docs (Nov 2026). Re-check when something seems 
 - **Settings:** `.claude/settings.json` is committed and shared. `.claude/settings.local.json` is personal and gitignored. `deny` rules apply immediately; `allow` rules wait for the folder to be trusted.
 
 ## Why Codex (or anything else) as the independent reviewer
-Claude reviewing Claude's work catches a lot, but it's the same model with correlated blind spots. A different model, or a human, is a genuinely independent check. It's reserved for Tier 3 because it costs a manual round-trip. The handoff is copy-paste on purpose for now: it's simple, auditable, and works without wiring two tools together. Automating it is on the roadmap.
+Claude reviewing Claude's work catches a lot, but it's the same model with correlated blind spots. A different model, or a human, is a genuinely independent check. It's reserved for Tier 3 because it costs time and a second subscription. The core keeps a copy-paste handoff, which works with any reviewer, including a human. The optional `codex-review` add-on automates it for Codex users. It follows three rules so automation doesn't erode independence: the implementer passes only revisions and paths, never its own framing; the reviewer runs read-only; and the raw findings reach the human verbatim, with any rejected P0/P1 escalated to them.
 
 ## Why copy-into-project (for now) instead of a plugin
 Claude Code plugins can package agents and skills, install them from a GitHub repo, and update centrally. That's the natural long-term home for the generic agents and skills. For v1, plain copying wins because:

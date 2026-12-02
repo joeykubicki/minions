@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+**Added**
+- **`codex-review` add-on** (`./install.sh <project> --add codex-review`). It runs Codex as the independent reviewer from Claude's session, replacing the copy-paste handoff for people who have Codex. Motivated by api-lab, where Codex requested changes on 16 of 34 first-round code reviews, each of them a manual round-trip.
+  - `/codex-review code <base> [<target>]` and `/codex-review design <doc>`. Claude shows Codex's findings verbatim, responds to each one, sends any rejected P0/P1 to the human, and stops after two rounds.
+  - `.claude/codex-review/review.sh` runs `codex exec` in a read-only sandbox with a fixed prompt. Claude passes only revisions and paths. Verified that the sandbox blocks writes. `--print-prompt` gives the prompt for use with any other reviewer.
+- `install.sh` merges an add-on's permission rules (`allow`, `ask`, `deny`) into `.claude/settings.json`, as well as its hooks, without duplicating them.
+
+**Changed**
+- `/review-change`, `/feature-delivery`, `CLAUDE.md` and `CODEX_HANDOFF.md` use `/codex-review` for the Tier 3 independent review when it's installed. Otherwise they fall back to the manual handoff, as before.
+
 ## 0.3.1 — 2026-12-02
 Fixes found while planning the install into an existing project (api-lab) that already has its own Claude and Codex workflow.
 

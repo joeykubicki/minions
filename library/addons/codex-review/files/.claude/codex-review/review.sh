@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Independent review by Codex (minions kit, codex-review add-on).
+#
+#   review.sh check                              is Codex installed and signed in?
+#   review.sh code <base> [<target>] [options]   review base..target (no target: the working tree, untracked files included)
+#   review.sh design <doc> [options]             review a design or plan document
+#
+# Options (paths are relative to the project root):
+#   --context <path>   a file the reviewer should also read, such as the task record (repeatable)
+#   --out <path>       where to write the review (default: .claude/codex-review/runs/<time>-<kind>.md)
+#   --print-prompt     print the prompt and stop, without running Codex (works without Codex, e.g. to paste elsewhere)
+#
+# Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed or not signed in.
+#
+# Codex runs in a read-only sandbox and is never asked for approval. The prompt is fixed:
+# code-review.md or design-review.md next to this script. Callers pass only revisions and
+# paths, so the reviewer never sees the implementer's case for the change.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+die() { echo "review.sh: $*" >&2; exit 2; }
+
+check() {
+  if ! command -v codex >/dev/null 2>&1; then
+    echo "Codex CLI not installed. Install it (for example: brew install --cask codex), then run: codex login"
+    return 3
+  fi
+  if ! codex login status >/dev/null 2>&1; then
+    echo "Codex CLI is installed but not signed in. Run: codex login"
+    return 3
+  fi
+  echo "Codex ready: $(codex --version 2>/dev/null | head -1)"
+}
+
+[ $# -ge 1 ] || usage
+kind="$1"; shift
+case "$kind" in
+  check) check; exit $? ;;
+  code|design) ;;
+  *) usage ;;
+esac
+
+positional=(); context=(); out=""; print_only=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --context) [ $# -ge 2 ] || die "--context needs a path"; context+=("$2"); shift 2 ;;
+    --out) [ $# -ge 2 ] || die "--out needs a path"; out="$2"; shift 2 ;;
+    --print-prompt) print_only=1; shift ;;
+    -h|--help) usage ;;
+    -*) die "unknown option: $1" ;;
+    *) positional+=("$1"); shift ;;
+  esac
+done
+
+cd "$ROOT"
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not a git repository: $ROOT"
+npos=${#positional[@]}
+if [ "$kind" = code ]; then
+  [ "$npos" -ge 1 ] && [ "$npos" -le 2 ] || die "usage: review.sh code <base> [<target>]"
+  base="$(git rev-parse --verify --quiet "${positional[0]}^{commit}")" || die "not a revision: ${positional[0]}"
+  if [ "$npos" -eq 2 ]; then
+    target="$(git rev-parse --verify --quiet "${positional[1]}^{commit}")" || die "not a revision: ${positional[1]}"
+    scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them, and read the code around them."
+    label="\`$base..$target\`"
+  else
+    scope="the changes from commit $base to the current working tree, untracked files included. Run \`git diff $base\` and \`git status --short\`, read untracked files directly, and read the code around the changes."
+    label="\`$base\` to the working tree (uncommitted changes included)"
+  fi
+else
+  [ "$npos" -eq 1 ] || die "usage: review.sh design <doc>"
+  doc="${positional[0]}"
+  [ -f "$doc" ] || die "file not found: $doc"
+  head="$(git rev-parse HEAD)"
+  scope="the design in \`$doc\`, against the code at commit $head plus any uncommitted changes."
+  label="\`$doc\` at \`$head\`"
+fi
+
+ctx=""; ctx_list=""
+for c in ${context[@]+"${context[@]}"}; do
+  [ -e "$c" ] || die "context file not found: $c"
+  ctx="${ctx}Also read \`$c\` for this task's context, such as its acceptance criteria."$'\n'
+  ctx_list="${ctx_list:+$ctx_list, }\`$c\`"
+done
+
+prompt=""
+while IFS= read -r line || [ -n "$line" ]; do
+  if [ "$line" = "{{CONTEXT}}" ]; then prompt="$prompt$ctx"; continue; fi
+  line="${line//"{{SCOPE}}"/$scope}"
+  prompt="$prompt$line"$'\n'
+done < "$HERE/$kind-review.md"
+
+if [ "$print_only" -eq 1 ]; then printf '%s' "$prompt"; exit 0; fi
+check >/dev/null || { check; exit 3; }
+
+stamp="$(date +%Y%m%d-%H%M%S)"
+out="${out:-.claude/codex-review/runs/$stamp-$kind.md}"
+log=".claude/codex-review/runs/$stamp-$kind.log"
+mkdir -p "$(dirname "$out")" "$(dirname "$log")"
+msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
+trap 'rm -f "$msg"' EXIT
+
+echo "Running a Codex $kind review of $label (read-only). This usually takes 1-10 minutes." >&2
+status=0
+printf '%s' "$prompt" | codex exec -C "$ROOT" -s read-only -c 'approval_policy="never"' \
+  --ephemeral --color never -o "$msg" - >"$log" 2>&1 || status=$?
+
+if [ "$status" -ne 0 ] || [ ! -s "$msg" ]; then
+  echo "Codex failed (exit $status). Last lines of $log:" >&2
+  tail -15 "$log" >&2
+  exit 1
+fi
+
+model="$(sed -n 's/^model: //p' "$log" | head -1)"
+{
+  echo "# Codex $kind review"
+  echo
+  echo "- Scope: $label"
+  [ -z "$ctx_list" ] || echo "- Context: $ctx_list"
+  echo "- Date: $(date '+%Y-%m-%d %H:%M')"
+  echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}, read-only sandbox"
+  echo "- Full session log (local only): \`$log\`"
+  echo
+  echo "Codex's final message, verbatim:"
+  echo
+  echo "---"
+  echo
+  cat "$msg"
+  echo
+} >"$out"
+
+verdict="$(grep -oE 'Verdict: (PASS WITH FOLLOW-UPS|PASS|CHANGES REQUIRED|INCOMPLETE)' "$msg" | tail -1 || true)"
+echo "Review written to $out"
+echo "${verdict:-Verdict: none found (treat the review as INCOMPLETE)}"

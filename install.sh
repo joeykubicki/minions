@@ -27,7 +27,7 @@ list_library() {
 }
 
 # Copy an add-on's files/ tree into the project (never overwriting), then merge
-# its settings.json hooks into the project's .claude/settings.json.
+# its settings.json hooks and permission rules into the project's .claude/settings.json.
 add_addon() {
   local name="$1" src="$KIT_DIR/library/addons/$1" rel dest
   while IFS= read -r rel; do
@@ -55,12 +55,11 @@ if os.path.exists(settings_path):
         with open(settings_path) as f:
             settings = json.load(f)
     except ValueError:
-        print("  could not parse .claude/settings.json; add these hooks by hand:")
+        print("  could not parse .claude/settings.json; add these settings by hand:")
         print(json.dumps(fragment, indent=2))
         sys.exit(0)
-hooks = settings.setdefault("hooks", {})
 for event, groups in fragment.get("hooks", {}).items():
-    current = hooks.setdefault(event, [])
+    current = settings.setdefault("hooks", {}).setdefault(event, [])
     have = {h.get("command") for g in current for h in g.get("hooks", [])}
     for group in groups:
         if all(h.get("command") in have for h in group.get("hooks", [])):
@@ -68,6 +67,14 @@ for event, groups in fragment.get("hooks", {}).items():
             continue
         current.append(group)
         print(f"  merged: {event} hook into .claude/settings.json")
+for kind, rules in fragment.get("permissions", {}).items():
+    current = settings.setdefault("permissions", {}).setdefault(kind, [])
+    for rule in rules:
+        if rule in current:
+            print(f"  skip (exists): {kind} rule {rule}")
+            continue
+        current.append(rule)
+        print(f"  merged: {kind} rule {rule} into .claude/settings.json")
 os.makedirs(os.path.dirname(settings_path), exist_ok=True)
 with open(settings_path, "w") as f:
     json.dump(settings, f, indent=2)

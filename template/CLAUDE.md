@@ -15,7 +15,7 @@ You are the main session and the lead engineer. You talk to the human, own integ
 
 ## Independent review
 - Send reviews to `code-reviewer` (and `security-engineer`), never to a fork or a general-purpose agent. A fork starts with this conversation, so it shares your blind spots, and general-purpose agents can edit files.
-- Your own subagent reviewing your own work is a useful check, but it is not *independent* (same model, same blind spots). For Tier 3, a second-opinion review from another tool or model (e.g. Codex, see `docs/ai/CODEX_HANDOFF.md`) or a human is the independent gate.
+- Your own subagent reviewing your own work is a useful check, but it is not *independent* (same model, same blind spots). For Tier 3, a second-opinion review from another tool or model, or a human, is the independent gate. If `/codex-review` is installed, run it. Otherwise use the manual handoff in `docs/ai/CODEX_HANDOFF.md`.
 - If a required review hasn't actually happened, mark it **pending**. Never imply a reviewer ran when it didn't.
 
 ## Tailoring the kit to this project

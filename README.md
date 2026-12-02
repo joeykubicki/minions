@@ -18,7 +18,7 @@ A living kit of Claude Code **agents, skills, and working agreements** that you 
 # 2. Optionally, add specialists or add-ons the project needs.
 ./install.sh --list
 ./install.sh ~/code/my-project --add database-engineer product-designer
-./install.sh ~/code/my-project --add usage-tracking
+./install.sh ~/code/my-project --add usage-tracking codex-review
 
 # 3. Open the project in Claude Code and run setup.
 cd ~/code/my-project && claude
@@ -70,6 +70,9 @@ Work is sorted into tiers by **consequence**, not size (`docs/ai/ROUTING.md`):
 | 3 | auth, payments, data migrations | Tier 2 + your plan approval, security review, independent review |
 
 Most day-to-day work should be Tier 0–1. The heavier process exists for when a mistake would be expensive.
+
+## Codex as the independent reviewer (optional)
+If you have Codex, the `codex-review` add-on lets Claude run the independent review itself instead of you copying prompts between tools. `/codex-review` runs Codex in a read-only sandbox with a fixed prompt, so Claude can't steer the reviewer. You see Codex's findings verbatim, and Claude has to respond to each one. Without the add-on, the kit uses the manual handoff in `docs/ai/CODEX_HANDOFF.md`. See [its README](library/addons/codex-review/README.md).
 
 ## Measuring AI usage (optional)
 The `usage-tracking` add-on records how many tokens and how much active time went into building a project, so you can show how efficiently it was built. `/usage-report` writes a committed summary to `docs/ai/USAGE.md`: tokens, active time, an API-equivalent cost estimate, and breakdowns by model, agent, day, and session. The detailed ledger stays local. It works entirely from Claude Code's local transcripts. See [its README](library/addons/usage-tracking/README.md).
