@@ -20,13 +20,13 @@ The core skills pick it up automatically. When `/codex-review` is installed, `/r
 
 ## How it keeps the review independent
 - **Claude can't steer the prompt.** It passes only revisions and file paths. The prompt comes from the template files, so Codex never sees Claude's case for the change.
-- **Codex can't change anything.** The read-only sandbox only covers shell commands, so the script also shuts out every tool that isn't built into Codex. It ignores your Codex config (its MCP servers, plugins, hooks and rules), and turns off account apps (such as Google Drive), plugins, browser use and computer use. Codex is never asked for approval. Tested with codex-cli 0.173.0: shell writes and `apply_patch` both fail, and only built-in tools are available. Checks that need to write files are reported as not run.
+- **Codex can't change anything.** The read-only sandbox only covers shell commands, so the script also shuts out every tool that isn't built into Codex. It ignores your Codex config (its MCP servers, plugins, hooks and rules), and turns off account apps (such as Google Drive), plugins, browser use and computer use. Codex is never asked for approval. Tested with codex-cli 0.173.0: shell writes and `apply_patch` both fail, and only built-in tools are available. System-wide or company-managed Codex config still loads, so before each review the script checks whether that adds MCP servers, and refuses to run (exit 3) if it does. Checks that need to write files are reported as not run.
 - **You see the raw findings.** Codex's final message is saved verbatim with a header: scope, date, Codex version and model. Claude must quote the findings, respond to each one, and send any rejected P0/P1 to you.
-- **The verdict is strict.** It must be the last line of Codex's message, exactly. Anything else counts as `INCOMPLETE`, so a review that stops early can't pass as a `PASS`.
+- **The verdict is strict.** It must be the last line of Codex's message, as plain text. Anything else, including a bold or quoted verdict, counts as `INCOMPLETE`, so a review that stops early can't pass as a `PASS`.
 - **Two rounds at most** per review. After that, remaining disagreements go to you.
 
 ## Model and settings
-Because your Codex config is ignored, the review uses Codex's default model at `high` reasoning effort, not your personal settings. To change them, set `CODEX_REVIEW_MODEL` or `CODEX_REVIEW_EFFORT`. The review file's header records the model and effort that were used.
+Because your Codex config is ignored, the review uses Codex's default model at `high` reasoning effort, not your personal settings. The one setting it keeps is where your login is stored (`cli_auth_credentials_store`), so a login in the OS keyring still works. To change them, set `CODEX_REVIEW_MODEL` or `CODEX_REVIEW_EFFORT`. The review file's header records the model and effort that were used.
 
 ## Costs and privacy
 Each review uses your Codex plan's quota and sends the code Codex reads to OpenAI. That's why this is an opt-in add-on. A small diff took about 30 seconds. Larger ones take a few minutes, so Claude runs it in the background.

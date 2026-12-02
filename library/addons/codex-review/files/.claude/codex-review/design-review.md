@@ -14,4 +14,9 @@ Output:
 1. What you reviewed (document and revision) and the commands you ran.
 2. Findings, most severe first. Each one: ID, severity, location (document section or `path:line`), the problem, the fix, confidence.
 3. What you could not check.
-4. As the last line, exactly one of: `Verdict: PASS`, `Verdict: PASS WITH FOLLOW-UPS`, `Verdict: CHANGES REQUIRED`, `Verdict: INCOMPLETE`.
+4. End with one of these four lines, as plain text with no formatting and nothing else on the line:
+
+Verdict: PASS
+Verdict: PASS WITH FOLLOW-UPS
+Verdict: CHANGES REQUIRED
+Verdict: INCOMPLETE

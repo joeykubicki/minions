@@ -13,7 +13,7 @@ Run an independent Codex review: $ARGUMENTS
    - Pass the task record (`--context`) if there is one, so Codex checks the acceptance criteria.
    - Pass only revisions and paths. The prompt is fixed on purpose. Don't add a summary or your case for the change.
 3. **Choose where the review is kept.** If there's a task record, pass `--out` to save the review next to it, e.g. `--out docs/work/TASK-012-codex-code-r1.md`. Otherwise use the default local path.
-4. **Run it in the background.** It takes 1–10 minutes. Example: `bash .claude/codex-review/review.sh code <base> --context docs/work/TASK-012.md`.
+4. **Run it in the background.** It takes 1–10 minutes. Example: `bash .claude/codex-review/review.sh code <base> --context docs/work/TASK-012.md`. If it exits 3, it refused to run: show the human why, then fall back as in step 1.
 5. **Show the human the result.** Give the verdict line and the review file's path. Quote Codex's findings as written. Don't drop, merge, or soften them.
 6. **Respond to every finding:** accept, reject with evidence, or defer, and record each one in the task record. **A rejected P0 or P1 goes to the human.** Don't settle it yourself.
 7. **Fix and re-review.** Fix accepted findings and re-run the checks. Then run one more round on the fixes only: `code <previous target> <new target>`. Two rounds at most. After that, escalate any remaining disagreement to the human.

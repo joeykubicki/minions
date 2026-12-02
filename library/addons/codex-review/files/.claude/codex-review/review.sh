@@ -99,6 +99,17 @@ done < "$HERE/$kind-review.md"
 if [ "$print_only" -eq 1 ]; then printf '%s' "$prompt"; exit 0; fi
 check >/dev/null || { check; exit 3; }
 
+# --ignore-user-config doesn't skip system or managed Codex config. If those add MCP servers,
+# the sandbox can't contain them, so refuse rather than run a review that isn't read-only.
+empty_home="$(mktemp -d "${TMPDIR:-/tmp}/codex-review-home.XXXXXX")"
+servers="$(CODEX_HOME="$empty_home" codex mcp list --json 2>/dev/null || echo unknown)"
+rm -rf -- "${empty_home:?}"
+if [ "$(printf '%s' "$servers" | tr -d '[:space:]')" != "[]" ]; then
+  echo "review.sh: system or managed Codex config adds MCP servers (or they couldn't be listed)." >&2
+  echo "The read-only sandbox doesn't cover MCP tools, so this review won't run. Found: $servers" >&2
+  exit 3
+fi
+
 # One directory per run, so reviews started at the same moment never share files.
 mkdir -p .claude/codex-review/runs
 run="$(mktemp -d ".claude/codex-review/runs/$(date +%Y%m%d-%H%M%S)-$kind.XXXX")"
@@ -120,6 +131,12 @@ args=(exec -C "$ROOT" -s read-only -c 'approval_policy="never"'
   -c "model_reasoning_effort=\"${CODEX_REVIEW_EFFORT:-high}\""
   --ephemeral --color never -o "$msg")
 [ -z "${CODEX_REVIEW_MODEL:-}" ] || args+=(-m "$CODEX_REVIEW_MODEL")
+
+# Ignoring the user config would also drop where the login is stored (e.g. the OS keyring), so keep that one setting.
+store="$(sed -n 's/^[[:space:]]*cli_auth_credentials_store[[:space:]]*=[[:space:]]*"\([a-z_]*\)".*/\1/p' \
+  "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null | head -1)"
+[ -z "$store" ] || args+=(-c "cli_auth_credentials_store=\"$store\"")
+
 status=0
 printf '%s' "$prompt" | codex "${args[@]}" - >"$log" 2>&1 || status=$?
 
@@ -148,8 +165,9 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
   echo
 } >"$out"
 
-# The verdict must be the message's last non-empty line, exactly; anything else counts as INCOMPLETE.
-last="$(awk 'NF { line = $0 } END { print line }' "$msg" | tr -d '`*' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+# The verdict must be the message's last non-empty line, exactly (only trailing whitespace is
+# ignored). Anything else, formatted or quoted lines included, counts as INCOMPLETE.
+last="$(awk 'NF { line = $0 } END { print line }' "$msg" | tr -d '\r' | sed 's/[[:space:]]*$//')"
 case "$last" in
   "Verdict: PASS"|"Verdict: PASS WITH FOLLOW-UPS"|"Verdict: CHANGES REQUIRED"|"Verdict: INCOMPLETE") verdict="$last" ;;
   *) verdict="" ;;
