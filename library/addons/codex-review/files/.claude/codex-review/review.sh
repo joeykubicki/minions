@@ -67,10 +67,7 @@ if [ "$kind" = code ]; then
   base="$(git rev-parse --verify --quiet "${positional[0]}^{commit}")" || die "not a revision: ${positional[0]}"
   if [ "$npos" -eq 2 ]; then
     target="$(git rev-parse --verify --quiet "${positional[1]}^{commit}")" || die "not a revision: ${positional[1]}"
-    scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them, and read the code around them."
-    if [ "$target" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
-      scope="$scope The files on disk aren't that commit, so read every file as it is at the target, with \`git show $target:<path>\`, never from disk."
-    fi
+    scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them. Read the code around them as it is at the target, with \`git show $target:<path>\`, not from disk, which may differ."
     label="\`$base..$target\`"
   else
     scope="the changes from commit $base to the current working tree, untracked files included. Run \`git diff $base\` and \`git status --short\`, read untracked files directly, and read the code around the changes."
@@ -92,7 +89,7 @@ fi
 ctx=""; ctx_list=""
 for c in ${context[@]+"${context[@]}"}; do
   [ -e "$c" ] || die "context file not found: $c"
-  ctx="${ctx}Also read \`$c\` for this task's context, such as its acceptance criteria."$'\n'
+  ctx="${ctx}Also read \`$c\` from disk, as it is now, for this task's context, such as its acceptance criteria."$'\n'
   ctx_list="${ctx_list:+$ctx_list, }\`$c\`"
 done
 
@@ -134,9 +131,9 @@ fi
 # One directory per run, so reviews started at the same moment never share files.
 mkdir -p .claude/codex-review/runs
 run="$(mktemp -d ".claude/codex-review/runs/$(date +%Y%m%d-%H%M%S)-$kind.XXXX")"
-out="${out:-$run/review.md}"
+report="$run/review.md"
 log="$run/session.log"
-mkdir -p "$(dirname "$out")"
+[ -z "$out" ] || mkdir -p "$(dirname "$out")"
 msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
 trap 'rm -f "$msg"' EXIT
 
@@ -172,7 +169,7 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
 {
   echo "# Codex $kind review"
   echo
-  [ -z "$self_review" ] || echo "- **Not fully independent:** $self_review, so this review ran with those edited versions. Check those files yourself."
+  [ -z "$self_review" ] || echo "- **Not fully independent:** $self_review, so this review ran with those edited versions. It can't meet an independent review gate: a human must review those files."
   echo "- Scope: $label"
   [ -z "$ctx_list" ] || echo "- Context: $ctx_list"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
@@ -185,7 +182,14 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
   echo
   cat "$msg"
   echo
-} >"$out"
+} >"$report"
+
+# Publish create-only: ln fails if anything (a file or a symlink) already exists at --out.
+if [ -n "$out" ]; then
+  ln "$report" "$out" 2>/dev/null || { echo "review.sh: $out already exists; the review is at $report" >&2; exit 1; }
+else
+  out="$report"
+fi
 
 # The verdict must be the message's last non-empty line, exactly (only trailing whitespace is
 # ignored). Anything else, formatted or quoted lines included, counts as INCOMPLETE.
@@ -195,5 +199,5 @@ case "$last" in
   *) verdict="" ;;
 esac
 echo "Review written to $out"
-[ -z "$self_review" ] || echo "WARNING: not fully independent: $self_review."
+[ -z "$self_review" ] || echo "WARNING: not fully independent: $self_review. This review can't meet the independent review gate; a human must review those files."
 echo "${verdict:-Verdict: none on the last line (treat the review as INCOMPLETE)}"
