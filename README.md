@@ -27,7 +27,7 @@ cd ~/code/my-project && claude
 
 `/project-setup` fills in `AGENTS.md` and `docs/project/*`. For an existing codebase it reads the code; for a brand-new project it interviews you. It then recommends which library agents to add.
 
-Check that it worked: `/agents` should list the core agents, and typing `/` should show the skills.
+Check that it worked: ask Claude "Which subagents can you use?" It should name the core agents. Typing `/` should show the skills. (Recent Claude Code versions removed the `/agents` wizard.)
 
 ## What gets installed
 

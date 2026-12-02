@@ -160,5 +160,5 @@ cat <<EOF
 Next steps:
   1. cd "$TARGET" && claude
   2. Run /project-setup to fill in AGENTS.md and docs/project/.
-  3. Check that /agents lists the core agents.
+  3. Ask Claude "Which subagents can you use?" to check the core agents loaded.
 EOF

@@ -6,6 +6,7 @@ Fixes found while planning the install into an existing project (api-lab) that a
 **Fixed**
 - `.claude/settings.json` no longer blocks reading `.env.example`. The old `Read(./.env.*)` rule also matched it, though it holds variable names only, is usually committed, and is where `/project-setup` finds env var names. The deny list now names the files that hold secrets: `.env`, `.env.local`, `.env.*.local`, `.env.development`, `.env.test`, `.env.staging`, `.env.production`. Add any other env file a project uses.
 - `install.sh` no longer tells you to import an existing `AGENTS.md` into `CLAUDE.md` without checking it first. Some projects write `AGENTS.md` for Codex alone. In api-lab it tells Codex it is "a reviewer here, not an author", which Claude would then follow too. The installer now asks you to check, and if `AGENTS.md` was kept and is already imported, it says so.
+- The README and installer no longer tell you to check `/agents`. Recent Claude Code versions removed that wizard, so they say to ask Claude which subagents it can use instead.
 
 ## 0.3.0 — 2026-11-18
 **Added**
