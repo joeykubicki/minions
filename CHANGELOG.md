@@ -11,7 +11,7 @@ Installing into a repo that already has its own `CLAUDE.md`. Both existing codeb
 
 **Added**
 - **`install.sh <project> --only <path>...`** installs only the template files or folders you name, e.g. `.claude/agents docs/ai/LEAD.md docs/ai/ROUTING.md docs/ai/REVIEW_PROTOCOL.md` for a project with its own process. `docs/ai/MINIONS.md` is always installed, and the files left out are logged in its "Local customizations", so `--upgrade` counts them as removed on purpose. api-lab needed 13 files removed by hand.
-- **`--upgrade` from v0.5 or older** adds `docs/ai/LEAD.md`. An untouched `CLAUDE.md` is replaced with the new version. An edited one is listed under "Needs you", with what to change: replace its own copy of the lead section with the import, or add the import if it's missing.
+- **`--upgrade` from v0.5 or older** adds `docs/ai/LEAD.md`. An untouched `CLAUDE.md` is replaced with the new version. An edited one is listed under "Needs you", with what to change: replace its own copy of the lead section with the import, or add the import if it's missing. Tested by upgrading four projects installed from v0.5.0: an untouched `CLAUDE.md`, an edited copy of the kit's, a project's own, and one whose `MINIONS.md` says it doesn't use `LEAD.md`. Each was handled correctly, and a second `--upgrade` changed nothing.
 
 **Docs**
 - README: "Installing into a repo that already has a CLAUDE.md", including that imports need approval when Claude starts in a subfolder of the project. DESIGN.md: how imports load, and why the lead instructions are a separate file.
