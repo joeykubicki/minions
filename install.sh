@@ -2,6 +2,7 @@
 # minions installer: copies the kit's template into a project without overwriting anything.
 #
 #   ./install.sh <project-dir>                  install the core kit
+#   ./install.sh <project-dir> --only <path>... install only these template files or folders
 #   ./install.sh <project-dir> --add <name>...  add optional agents or add-ons from library/
 #   ./install.sh <project-dir> --upgrade        update the project's kit files to this version
 #                              [--dry-run]      (keeps your edits; see tools/upgrade.py)
@@ -12,7 +13,7 @@ KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(tr -d '[:space:]' < "$KIT_DIR/VERSION")"
 
 usage() {
-  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,9p' "$KIT_DIR/install.sh" | sed 's/^# \{0,1\}//'
   exit 1
 }
 
@@ -94,17 +95,47 @@ if [ "${1:-}" = "--add" ]; then
   echo "Record these under 'Library additions' in docs/ai/MINIONS.md."
   exit 0
 fi
+# --- install core kit (all of it, or --only some paths) -------------------------
+cd "$KIT_DIR/template"
+template_files="$(find . -type f ! -name '.DS_Store' | sed 's|^\./||' | sort)"
+only=()
+if [ "${1:-}" = "--only" ]; then
+  shift
+  [ $# -ge 1 ] || usage
+  for p in "$@"; do
+    p="${p#./}"; p="${p%/}"
+    if ! printf '%s\n' "$template_files" | awk -v p="$p" '$0 == p || index($0, p "/") == 1 { f = 1 } END { exit !f }'; then
+      echo "error: not a file or folder in the kit's template/: $p" >&2; exit 1
+    fi
+    only+=("$p")
+  done
+  set --
+fi
 [ $# -eq 0 ] || usage
 
-# --- install core kit ---------------------------------------------------------
+# True if $1 is selected by --only, or there's no --only. MINIONS.md is always installed: it's the record.
+selected() {
+  [ ${#only[@]} -eq 0 ] && return 0
+  [ "$1" = "docs/ai/MINIONS.md" ] && return 0
+  local p
+  for p in "${only[@]}"; do
+    case "$1" in "$p" | "$p"/*) return 0 ;; esac
+  done
+  return 1
+}
+
 echo "Installing minions v$VERSION into $TARGET"
 echo
-copied=0; skipped=0
+copied=0; skipped=0; left_out=()
 agents_md_existed=0; [ -e "$TARGET/AGENTS.md" ] && agents_md_existed=1
-cd "$KIT_DIR/template"
+claude_md_existed=0; [ -e "$TARGET/CLAUDE.md" ] && claude_md_existed=1
+minions_md_existed=0; [ -e "$TARGET/docs/ai/MINIONS.md" ] && minions_md_existed=1
 while IFS= read -r rel; do
-  rel="${rel#./}"
   dest="$TARGET/$rel"
+  if ! selected "$rel"; then
+    [ -e "$dest" ] || left_out+=("$rel")  # a file the project already has isn't "left out"
+    continue
+  fi
   if [ -e "$dest" ]; then
     echo "  skip (exists): $rel"
     skipped=$((skipped + 1))
@@ -120,33 +151,65 @@ while IFS= read -r rel; do
   fi
   echo "  copied: $rel"
   copied=$((copied + 1))
-done < <(find . -type f ! -name '.DS_Store' | sort)
+done <<< "$template_files"
 
 echo
-echo "Done: $copied copied, $skipped skipped."
+if [ ${#only[@]} -gt 0 ]; then
+  echo "Done: $copied copied, $skipped skipped, ${#left_out[@]} left out (--only)."
+else
+  echo "Done: $copied copied, $skipped skipped."
+fi
+if [ ${#left_out[@]} -gt 0 ] && [ "$minions_md_existed" -eq 0 ]; then
+  # Log what was left out, so --upgrade counts those files as removed on purpose.
+  line="- $(date +%Y-%m-%d) install.sh --only: left out ${left_out[*]} — (add why)"
+  tmp="$(mktemp)"
+  awk -v line="$line" '
+    /^## Local customizations/ { in_section = 1 }
+    in_section && !done && /^- none yet$/ { print line; done = 1; next }
+    { print }
+  ' "$TARGET/docs/ai/MINIONS.md" > "$tmp" && cat "$tmp" > "$TARGET/docs/ai/MINIONS.md"
+  rm -f "$tmp"
+  echo "Logged the left-out files under 'Local customizations' in docs/ai/MINIONS.md. Add why there."
+fi
 if [ "$skipped" -gt 0 ]; then
   echo
   echo "Skipped files already existed and were left untouched. To merge, compare:"
   echo "  diff -ru \"$KIT_DIR/template\" \"$TARGET\" | less"
   echo "or ask Claude to merge the kit's version of a specific file into yours."
-  if [ -f "$TARGET/CLAUDE.md" ] && ! grep -q '@AGENTS.md' "$TARGET/CLAUDE.md"; then
+fi
+
+# A CLAUDE.md the project already had was kept, so it doesn't load the kit until it imports it.
+if [ "$claude_md_existed" -eq 1 ]; then
+  need_lead=0; need_agents=0
+  if [ -f "$TARGET/docs/ai/LEAD.md" ] && ! grep -qE '^[[:space:]]*@docs/ai/LEAD\.md' "$TARGET/CLAUDE.md"; then need_lead=1; fi
+  if [ -f "$TARGET/AGENTS.md" ] && ! grep -qE '^[[:space:]]*@AGENTS\.md' "$TARGET/CLAUDE.md"; then need_agents=1; fi
+  if [ $need_lead -eq 1 ] || [ $need_agents -eq 1 ]; then
     echo
-    echo "IMPORTANT: your existing CLAUDE.md does not import AGENTS.md, so Claude won't see its rules."
-    echo "If your AGENTS.md is meant for Claude too, add this as CLAUDE.md's first line:"
-    echo "  @AGENTS.md"
-    echo "If it's written for another tool alone (e.g. it gives Codex a reviewer role), don't import it:"
-    echo "copy the 'Operating rules' you want from template/AGENTS.md into CLAUDE.md instead."
-    echo "Then merge in what fits from the 'Claude Code: lead engineer' section of template/CLAUDE.md."
-  elif [ "$agents_md_existed" -eq 1 ]; then
-    echo
-    echo "NOTE: your existing AGENTS.md was kept, and CLAUDE.md imports it, so Claude and every"
-    echo "subagent will follow it. Check that it's written for Claude too, not for another tool alone."
+    echo "IMPORTANT: your existing CLAUDE.md was kept, and it doesn't import the kit yet. /project-setup"
+    echo "can connect it, or add these lines to it yourself, each on its own line and outside code blocks:"
+    if [ $need_lead -eq 1 ]; then echo "  @docs/ai/LEAD.md    the kit's lead-engineer instructions"; fi
+    if [ $need_agents -eq 1 ] && [ "$agents_md_existed" -eq 1 ]; then
+      echo "  @AGENTS.md          only if your existing AGENTS.md is written for Claude too. If it's for another"
+      echo "                      tool alone (e.g. it gives Codex a reviewer role), copy the 'Operating rules'"
+      echo "                      you want from the kit's template/AGENTS.md into CLAUDE.md instead."
+    elif [ $need_agents -eq 1 ]; then
+      echo "  @AGENTS.md          the kit's operating rules and this project's commands"
+    fi
   fi
+  if grep -q '^# Claude Code: lead engineer' "$TARGET/CLAUDE.md"; then
+    echo
+    echo "Your CLAUDE.md has its own copy of the kit's lead-engineer section (from a kit older than v0.6)."
+    echo "Replace that section with the @docs/ai/LEAD.md import, so the instructions don't load twice."
+  fi
+elif [ "$agents_md_existed" -eq 1 ]; then
+  echo
+  echo "NOTE: your existing AGENTS.md was kept, and CLAUDE.md imports it, so Claude and every"
+  echo "subagent will follow it. Check that it's written for Claude too, not for another tool alone."
 fi
 cat <<EOF
 
 Next steps:
   1. cd "$TARGET" && claude
-  2. Run /project-setup to fill in AGENTS.md and docs/project/.
+  2. Run /project-setup to fill in AGENTS.md and docs/project/, and to connect your own CLAUDE.md if you had one.
   3. Ask Claude "Which subagents can you use?" to check the core agents loaded.
 EOF

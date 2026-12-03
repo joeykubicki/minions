@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03
+Installing into a repo that already has its own `CLAUDE.md`. Both existing codebases so far needed this: api-lab, which was merged by hand, and Expedition (an iOS app), which is next.
+
+**Changed**
+- **The lead-engineer instructions moved from `CLAUDE.md` to `docs/ai/LEAD.md`.** The kit's `CLAUDE.md` is now two imports, `@AGENTS.md` and `@docs/ai/LEAD.md`, plus room for your own notes. A project with its own `CLAUDE.md` connects the kit with one line instead of a pasted section, and `--upgrade` keeps `LEAD.md` current, since it never merges `CLAUDE.md`. Tested before the change: both imports load in the main session and in custom subagents, whether the import is on line 1 or at the end of a long `CLAUDE.md`.
+- **`LEAD.md` says the project's own process wins** where it overlaps with the kit's (review, routing, task records, commits), and Claude points out the overlap. This is the rule api-lab worked out by hand.
+- **`/project-setup` reads an existing `CLAUDE.md` first.** It offers to add the imports, replaces a pasted copy of the old lead section, works out who an existing `AGENTS.md` is for, and lists conflicts between the project's rules and the kit's. It fills `AGENTS.md` and `docs/project/*` only with what's missing and links to `CLAUDE.md` for the rest, so each fact has one copy.
+- **The installer's message for an existing `CLAUDE.md`** gives the exact import lines to add, instead of asking you to merge a section by hand.
+
+**Added**
+- **`install.sh <project> --only <path>...`** installs only the template files or folders you name, e.g. `.claude/agents docs/ai/LEAD.md docs/ai/ROUTING.md docs/ai/REVIEW_PROTOCOL.md` for a project with its own process. `docs/ai/MINIONS.md` is always installed, and the files left out are logged in its "Local customizations", so `--upgrade` counts them as removed on purpose. api-lab needed 13 files removed by hand.
+- **`--upgrade` from v0.5 or older** adds `docs/ai/LEAD.md`. An untouched `CLAUDE.md` is replaced with the new version. An edited one is listed under "Needs you", with what to change: replace its own copy of the lead section with the import, or add the import if it's missing.
+
+**Docs**
+- README: "Installing into a repo that already has a CLAUDE.md", including that imports need approval when Claude starts in a subfolder of the project. DESIGN.md: how imports load, and why the lead instructions are a separate file.
+
 ## 0.5.0 — 2026-12-02
 **Added**
 - **`install.sh <project> --upgrade [--dry-run]`** brings a project's kit files up to the current kit version without losing local edits. It reads the kit's git history, so it needs no record of what was installed and works on projects installed before this version. Per file:

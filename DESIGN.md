@@ -25,17 +25,29 @@ It is **not** worth it for "role-playing" a job the lead could do inline. Delega
 ## How Claude Code loads these files
 Verified against the Claude Code docs (Nov 2026). Re-check when something seems off: <https://code.claude.com/docs/en/sub-agents>, <https://code.claude.com/docs/en/skills>.
 
-- **`CLAUDE.md`** loads into every session. `@AGENTS.md` on its first line imports the shared file, so Claude and Codex read the same rules.
-- **Subagents also load `CLAUDE.md`**, and therefore `AGENTS.md`. Two consequences:
+- **`CLAUDE.md`** loads into every session. The kit's version is two imports: `@AGENTS.md`, the shared file, so Claude and Codex read the same rules; and `@docs/ai/LEAD.md`, the lead-engineer instructions for Claude alone.
+- **Imports** (`@path` on its own line) resolve relative to the importing file, go at most four hops deep, and are skipped inside code spans and fenced blocks. One that resolves outside the folder Claude started in needs a one-time approval. So when Claude starts in a subfolder of the project, both imports need approval, and headless runs (`claude -p`) skip them silently (tested in Claude Code 2.1.335).
+- **Subagents also load `CLAUDE.md`** and its imports. Tested: a custom agent read markers from both imported files without opening them. Claude Code's built-in `Explore`, `Plan` and `web-fetch` agents skip `CLAUDE.md`. Two consequences:
   - Agent files don't need to say "read AGENTS.md". They already have it.
-  - Lead-only instructions in `CLAUDE.md` are read by subagents too, which is why that section starts with "If you are a subagent, skip this section."
+  - Lead-only instructions are read by subagents too, which is why `LEAD.md` starts with "If you are a subagent, skip this file."
 - **Subagents don't get** the main conversation, auto-memory, or the ability to ask you anything. Anything they need must be in the delegation prompt.
 - **Agent `description`** is always in the lead's context and is how it decides when to delegate. Write it as *what + when* ("Use after…", "Use when…"). Keep it short; put instructions in the body, which only loads when the agent runs.
 - **Agent `tools`** is an allowlist. Leaving out `Agent` means the subagent can't spawn more subagents. Note that `Bash` can write files, so "read-only + Bash" is a promise kept by the prompt, not by the tool list.
 - **Skill `description`** is always in context. The `SKILL.md` body loads only when the skill is invoked (by `/name` or by Claude deciding it fits). `$ARGUMENTS` is replaced with whatever follows `/name`.
-- **`disable-model-invocation: true`** hides a skill from Claude entirely, so only `/name` can run it. Use it for skills with real side effects (deploy, publish). It's not used here, because hidden skills confuse the lead when `CLAUDE.md` mentions them.
+- **`disable-model-invocation: true`** hides a skill from Claude entirely, so only `/name` can run it. Use it for skills with real side effects (deploy, publish). It's not used here, because hidden skills confuse the lead when `LEAD.md` mentions them.
 - **YAML gotcha:** a `: ` inside an unquoted `description` breaks the frontmatter and the file silently fails to load. Use parentheses or quote the value.
 - **Settings:** `.claude/settings.json` is committed and shared. `.claude/settings.local.json` is personal and gitignored. `deny` rules apply immediately; `allow` rules wait for the folder to be trusted.
+
+## Why the lead instructions are a separate file
+Until v0.6.0 the lead-engineer section lived in `CLAUDE.md`. That broke down in projects that already had a `CLAUDE.md`, which so far is every existing codebase the kit has gone into (api-lab and Expedition, each about 60 KB of hand-written instructions). The installer won't overwrite a project's `CLAUDE.md`, so the section had to be pasted in by hand. After that, `--upgrade` could only report on it, because it never merges `CLAUDE.md`.
+
+With the section in `docs/ai/LEAD.md`, a project's own `CLAUDE.md` needs one line, `@docs/ai/LEAD.md`. The kit owns `LEAD.md`, so `--upgrade` updates or merges it like any other kit file. New projects get the same layout, so there's one shape to upgrade.
+
+Ruled out:
+- **A marked block inside `CLAUDE.md`** (`<!-- minions:begin -->…<!-- minions:end -->`). `--upgrade` would have to parse and rewrite part of a file the project owns.
+- **Merging automatically.** A project's `CLAUDE.md` is its main contract with Claude, and whether its rules or the kit's should win is the human's call. `LEAD.md` makes the project's rules win by default, and `/project-setup` asks about each conflict.
+
+The cost: the lead instructions now depend on an import, so a session started in a subfolder needs a one-time approval before it sees them. `@AGENTS.md`, and with it the kit's operating rules, already had that limit.
 
 ## Why Codex (or anything else) as the independent reviewer
 Claude reviewing Claude's work catches a lot, but it's the same model with correlated blind spots. A different model, or a human, is a genuinely independent check. It's reserved for Tier 3 because it costs time and a second subscription. The core keeps a copy-paste handoff, which works with any reviewer, including a human. The optional `codex-review` add-on automates it for Codex users. It follows three rules so automation doesn't erode independence: the implementer passes only revisions and paths, never its own framing; the reviewer runs read-only; and the raw findings reach the human verbatim, with any rejected P0/P1 escalated to them.
@@ -46,7 +58,7 @@ Claude Code plugins can package agents and skills, install them from a GitHub re
 - Project docs (`docs/project/*`, `AGENTS.md`) must be per-project files anyway.
 - There's nothing to learn or debug beyond "files in `.claude/`."
 
-Per-project tweaks are expected, not a failure. The project's `CLAUDE.md` lets Claude propose changes to its agents and skills when something about the project calls for it, with a reason and your approval. Each change is logged under "Local customizations" in `docs/ai/MINIONS.md`, and lessons that apply to any project go under "Feedback for the kit." Any future plugin version has to keep this ability, e.g. a plugin provides the defaults and the project's `.claude/agents/` overrides them, since project agents take precedence over plugin agents.
+Per-project tweaks are expected, not a failure. The project's `docs/ai/LEAD.md` lets Claude propose changes to its agents and skills when something about the project calls for it, with a reason and your approval. Each change is logged under "Local customizations" in `docs/ai/MINIONS.md`, and lessons that apply to any project go under "Feedback for the kit." Any future plugin version has to keep this ability, e.g. a plugin provides the defaults and the project's `.claude/agents/` overrides them, since project agents take precedence over plugin agents.
 
 The cost is drift: projects don't get kit improvements automatically. `install.sh --upgrade` reduces it. It tells a project's edits apart from old kit versions using the kit's git history, so it can update untouched files and three-way merge edited ones, with no record of what was installed. `docs/ai/MINIONS.md` records the installed version, and its "Local customizations" section tells the upgrade which kit files were removed on purpose. Revisit once the agents stabilize (see ROADMAP).
 

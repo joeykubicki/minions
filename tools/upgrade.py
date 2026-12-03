@@ -14,7 +14,11 @@ CLAUDE.md, AGENTS.md and .claude/settings.json are replaced only if they exactly
 kit version; once edited, they're reported, never merged automatically.
 docs/project/* and docs/ai/MINIONS.md are the project's own (only MINIONS.md's version
 line is updated). Kit files the project doesn't have are never added back, except new
-files of an add-on the project already uses.
+files of an add-on the project already uses, and the files in ADD_IF_MISSING.
+
+docs/ai/LEAD.md holds the lead-engineer instructions that were inline in CLAUDE.md before
+v0.6.0. It's added to projects that lack it, and a CLAUDE.md that doesn't import it, or still
+has its own copy of the old section, is reported.
 """
 import argparse
 import datetime
@@ -33,6 +37,12 @@ import merge_settings  # noqa: E402
 SKIP = {"docs/ai/MINIONS.md"}
 SKIP_PREFIXES = ("docs/project/",)
 REPORT_ONLY = {"CLAUDE.md", "AGENTS.md", ".claude/settings.json"}
+# Core files added when missing, unless MINIONS.md logs them as removed on purpose: the
+# kit's CLAUDE.md imports them, so a replaced CLAUDE.md would otherwise point at nothing.
+ADD_IF_MISSING = {"docs/ai/LEAD.md"}
+LEAD = "docs/ai/LEAD.md"
+OLD_LEAD_HEADING = re.compile(r"^# Claude Code: lead engineer\s*$", re.M)
+LEAD_IMPORT = re.compile(r"^[ \t]*@docs/ai/LEAD\.md[ \t]*$", re.M)
 SIMILAR = 0.5  # below this similarity to every kit version, a file is the project's own
 
 
@@ -106,6 +116,24 @@ def project_path(kit_path):
     return None
 
 
+def removed_on_purpose(rel, removals):
+    """True if MINIONS.md's "Local customizations" text mentions this kit file."""
+    stem = Path(rel).stem if Path(rel).name != "SKILL.md" else Path(rel).parent.name
+    return bool(rel in removals or str(Path(rel).parent) + "/" in removals or re.search(
+        r"(?<![\w-])" + re.escape(stem) + r"(?![\w-])", removals))
+
+
+def lead_hint(text):
+    """Why a project's own CLAUDE.md doesn't load docs/ai/LEAD.md properly, or None."""
+    if OLD_LEAD_HEADING.search(text):
+        return ("has its own copy of the kit's lead-engineer section, which moved to docs/ai/LEAD.md "
+                "in v0.6.0. Replace that section with a line @docs/ai/LEAD.md, so it isn't loaded twice")
+    if not LEAD_IMPORT.search(text):
+        return ("doesn't import docs/ai/LEAD.md, the kit's lead-engineer instructions. Add a line "
+                "@docs/ai/LEAD.md, or log under 'Local customizations' that you don't use it")
+    return None
+
+
 def merge3(ours, base, theirs):
     """Three-way merge. Returns the merged bytes, or None if the changes overlap."""
     with tempfile.TemporaryDirectory() as d:
@@ -174,10 +202,12 @@ def main():
                 if not dry:
                     write(dest, cur_data, executable)
             elif addon is None and kp.startswith("template/"):
-                stem = Path(rel).stem if Path(rel).name != "SKILL.md" else Path(rel).parent.name
-                if rel in removals or str(Path(rel).parent) + "/" in removals or re.search(
-                        r"(?<![\w-])" + re.escape(stem) + r"(?![\w-])", removals):
+                if removed_on_purpose(rel, removals):
                     counts["removed"] += 1
+                elif rel in ADD_IF_MISSING:
+                    groups["added"].append(rel)
+                    if not dry:
+                        write(dest, cur_data, executable)
                 else:
                     groups["new"].append(rel)
             continue
@@ -222,6 +252,20 @@ def main():
             if not dry:
                 write(dest, merged, executable)
 
+    # CLAUDE.md is the project's to edit, so its connection to LEAD.md is only reported.
+    claude_md = project / "CLAUDE.md"
+    lead_wanted = (project / LEAD).exists() or LEAD in groups["added"]
+    if (claude_md.exists() and lead_wanted and "CLAUDE.md" not in groups["replaced"]
+            and not removed_on_purpose(LEAD, removals)):
+        hint = lead_hint(claude_md.read_text(errors="replace"))
+        if hint:
+            for i, (rel, why) in enumerate(groups["manual"]):
+                if rel == "CLAUDE.md":
+                    groups["manual"][i] = (rel, f"{why}. Also, it {hint}")
+                    break
+            else:
+                groups["manual"].append(("CLAUDE.md", f"it {hint}"))
+
     for addon in sorted(addons_in_use):
         fragment = kit.path / "library/addons" / addon / "settings.json"
         if fragment.exists():
@@ -241,7 +285,7 @@ def main():
     print()
     for key, title in (("replaced", ("Would update" if dry else "Updated") + " (never edited here, so replaced)"),
                        ("merged", ("Would merge" if dry else "Merged") + " (keeps your edits, adds the kit's change)"),
-                       ("added", ("Would add" if dry else "Added") + " (new files of add-ons you use)"),
+                       ("added", ("Would add" if dry else "Added") + " (new files the kit needs, or of add-ons you use)"),
                        ("settings", "Settings" + (" (would merge)" if dry else ""))):
         if groups[key]:
             print(f"{title}:")

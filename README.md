@@ -7,7 +7,7 @@ A living kit of Claude Code **agents, skills, and working agreements** that you 
 - **Optional second opinion:** Codex (or any other tool or human) as an independent reviewer for high-risk changes.
 - **You:** own scope, tradeoffs, and anything irreversible.
 
-> Status: **v0.3, pre-proof-of-concept.** See [ROADMAP.md](ROADMAP.md) for what "v1" means.
+> Status: **v0.6, pre-proof-of-concept.** See [ROADMAP.md](ROADMAP.md) for what "v1" means.
 
 ## Quick start
 
@@ -27,6 +27,8 @@ cd ~/code/my-project && claude
 
 `/project-setup` fills in `AGENTS.md` and `docs/project/*`. For an existing codebase it reads the code; for a brand-new project it interviews you. It then recommends which library agents to add.
 
+Does the project already have its own `CLAUDE.md`? See [Installing into a repo that already has a CLAUDE.md](#installing-into-a-repo-that-already-has-a-claudemd).
+
 Check that it worked: ask Claude "Which subagents can you use?" It should name the core agents. Typing `/` should show the skills. (Recent Claude Code versions removed the `/agents` wizard.)
 
 ## What gets installed
@@ -34,7 +36,7 @@ Check that it worked: ask Claude "Which subagents can you use?" It should name t
 ```
 your-project/
 ├── AGENTS.md                 # shared rules + project commands (Claude and Codex both read this)
-├── CLAUDE.md                 # imports AGENTS.md, plus lead-engineer behavior for Claude
+├── CLAUDE.md                 # imports AGENTS.md and docs/ai/LEAD.md, plus your Claude-only notes
 ├── .claude/
 │   ├── settings.json         # blocks reading .env secrets (not .env.example), asks before git push
 │   ├── agents/               # 6 core subagents
@@ -51,6 +53,7 @@ your-project/
 │       └── review-change/    /review-change     review a diff or branch
 └── docs/
     ├── ai/                   # how the AI team works (routing tiers, review protocol, Codex handoff)
+    │   ├── LEAD.md           # lead-engineer instructions for Claude's main session
     │   └── MINIONS.md        # installed kit version, plus feedback to bring back to the kit
     ├── project/              # facts about THIS project (product, engineering, architecture, design)
     ├── decisions/            # ADRs
@@ -97,6 +100,25 @@ The `usage-tracking` add-on records how many tokens and how much active time wen
 3. Bump `VERSION` and add a `CHANGELOG.md` entry.
 4. Upgrade each project: `./install.sh ~/code/my-project --upgrade`. Add `--dry-run` first to preview.
 
+## Installing into a repo that already has a CLAUDE.md
+The installer never overwrites files, so a project's own `CLAUDE.md` is kept, and the kit stays unused until `CLAUDE.md` imports it. The kit's instructions for Claude are in a separate file, `docs/ai/LEAD.md`, so connecting them takes one line, and `--upgrade` keeps that file up to date without ever merging your `CLAUDE.md`.
+
+1. **Install.** `./install.sh ~/code/my-project`. If the project already has its own process for some of what the kit does (reviews, task records, ADRs), install only the parts you want:
+   ```bash
+   ./install.sh ~/code/my-project --only .claude/agents docs/ai/LEAD.md docs/ai/ROUTING.md docs/ai/REVIEW_PROTOCOL.md
+   ```
+   `docs/ai/MINIONS.md` is always installed. The files left out are logged in its "Local customizations", so `--upgrade` treats them as removed on purpose. Add why.
+2. **Connect `CLAUDE.md`.** Run `/project-setup`. It reads your `CLAUDE.md` first and offers to add the imports, each on its own line outside code blocks:
+   ```
+   @docs/ai/LEAD.md
+   @AGENTS.md
+   ```
+   Import `AGENTS.md` only if it's written for Claude too. A project's own `AGENTS.md` may be for another tool alone, e.g. one that gives Codex a reviewer role.
+3. **Your rules win.** `LEAD.md` tells Claude to follow the project's own process where it overlaps with the kit's, and to point out the overlap. `/project-setup` lists the conflicts it finds and asks whether to tailor the kit files.
+4. **One copy of each fact.** Where your `CLAUDE.md` already covers something, `/project-setup` links to it from `AGENTS.md` and `docs/project/*` instead of copying it.
+
+**Start Claude from the project root.** Imports load when Claude starts in the folder that holds `CLAUDE.md`. Started in a subfolder, Claude asks once to approve them, and headless runs (`claude -p`) skip them silently. This applies to `@AGENTS.md` as well.
+
 ## Upgrading a project
 `--upgrade` brings a project's kit files up to the kit's current version without losing your edits. It reads the kit's git history, so the kit must be a git clone. For each kit file in the project:
 
@@ -108,7 +130,8 @@ The `usage-tracking` add-on records how many tokens and how much active time wen
 | was edited, and the kit changed the same lines | left alone and listed, with the command that shows the kit's change |
 
 - **Never merged automatically:** `CLAUDE.md`, `AGENTS.md` and `.claude/settings.json`. They're only reported. `docs/project/*` is never touched, and `docs/ai/MINIONS.md` only gets its version line updated.
-- **Missing kit files aren't added back.** If the project's "Local customizations" in `MINIONS.md` mentions a missing file, it counts as removed on purpose. Otherwise it's listed as new in the kit, for you to copy if you want it. New files of an add-on the project already uses are added, since the add-on may need them.
+- **Missing kit files aren't added back.** If the project's "Local customizations" in `MINIONS.md` mentions a missing file, it counts as removed on purpose. Otherwise it's listed as new in the kit, for you to copy if you want it. Two exceptions, because something depends on them: new files of an add-on the project already uses, and `docs/ai/LEAD.md`, which the kit's `CLAUDE.md` imports.
+- **Upgrading from v0.5 or older:** the lead-engineer section moved out of `CLAUDE.md` into `docs/ai/LEAD.md`. An untouched `CLAUDE.md` is replaced with the new two-import version. An edited one is listed under "Needs you": replace its lead-engineer section with `@docs/ai/LEAD.md`.
 - Review the result with `git diff` and run the project's checks before committing.
 
 ## Requirements
