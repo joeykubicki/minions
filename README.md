@@ -83,6 +83,9 @@ The `usage-tracking` add-on records how many tokens and how much active time wen
 ## Periodic security audits (optional)
 `security-engineer` reviews each risky change on its own. The `security-audit` add-on adds an audit at milestones: after a big feature, a new integration, or a new add-on, the lead suggests `/security-audit` and runs it once you agree. It reviews everything since the last audit together, so it catches problems that no single diff shows, and it keeps a committed threat model and audit log. Findings that aren't fixed stay in a gitignored local file, so a public repo never lists its open vulnerabilities. See [its README](library/addons/security-audit/README.md).
 
+## Database migrations (optional)
+The `migration` add-on is for migrations that could hurt production: schema changes on live data, big backfills, and moves to another provider. `/migration` takes stock of everything that uses the database, including settings that only exist in the provider's dashboard. `database-engineer` then plans phases that can each ship and roll back on their own, and marks the point of no return. Every phase is rehearsed on synthetic data, and Claude writes a runbook that you run, since Claude never touches production. It comes with a Supabase → Neon playbook. See [its README](library/addons/migration/README.md).
+
 ## This repo
 
 | Path | What it is |

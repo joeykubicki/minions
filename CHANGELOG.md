@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 — 2026-12-04
+**Added**
+- **`migration` add-on** (`./install.sh <project> --add migration database-engineer`). A process for migrations that could hurt production: schema changes on live data, backfills, and moves to another database provider. Motivated by planned Supabase → Neon moves for Card Tracker, Study Buddy, Expedition and AAF community. A read-only inventory of those four found the risk was outside the database: Supabase Auth with row-level security tied to `auth.uid()`, Edge Functions called by a second app, storage, `pg_cron` + `pg_net`, a Stripe webhook, and App Store clients.
+  - `/migration` works through 8 steps:
+    1. Classify the change.
+    2. Take stock of code, the database, and dashboard-only settings, walked through with the human.
+    3. Plan phases with `database-engineer`, with human approval, and an independent review for Tier 3.
+    4. Rehearse every phase forward and back on synthetic data.
+    5. Build each phase as its own reviewed change.
+    6. Write a runbook the human runs.
+    7. Check the output the human pastes back.
+    8. Close out after a fallback period.
+
+    Claude never runs anything against production.
+  - `record-template.md`: the migration record (inventory, phases, point of no return, rehearsal, runbook, log).
+  - `playbooks/supabase-to-neon.md`: one checklist section per thing Supabase provides (database, data move, auth, row-level security, client code, Edge Functions, storage, cron, `pg_net`, Realtime, and cutover). Facts were checked against Neon's docs on 2026-12-04, with links, and the skill has `research-engineer` re-check the ones a plan relies on. Notable findings: password users can't be moved to Neon's auth, `pg_net` isn't available, and logical replication doesn't copy sequence values.
+
+**Changed**
+- **`database-engineer`** is rewritten in the Contract / Method / Output format. It plans migrations as expand/contract phases that can each ship and roll back on their own, marks the point of no return, lists every consumer including app versions already shipped, and writes verification queries. It still can't edit anything, and it asks for the facts it can't see (data sizes, acceptable downtime) instead of guessing.
+
 ## 0.7.0 — 2026-12-04
 **Added**
 - **`security-audit` add-on** (`./install.sh <project> --add security-audit`). A security audit at milestones (after a big feature, a new integration or dependency, or a new add-on), alongside `security-engineer`'s review of each risky change.

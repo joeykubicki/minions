@@ -27,6 +27,9 @@ The kit is "v1" when it's been used for real, not just written. Check these off:
   - **Later: status line.** A `statusline` add-on showing 5-hour and 7-day limit usage with reset times, read from the status line's `rate_limits` input, plus context % and session cost. It's a user-level setting, so it ships with setup steps rather than through `install.sh`. A history dashboard can come later if there's a real need.
 - **`security-audit` add-on (v0.7.0):** shipped, not used on real work yet.
   - **Pilot in api-lab:** run a baseline, then one audit after the next large thread. Check that the threat model is right, that cross-change findings show up which `security-engineer` per change didn't report, and that nothing unfixed reaches a committed file.
+- **`migration` add-on (v0.8.0):** shipped, not used on real work yet. Motivated by moving 3–4 projects from Supabase to Neon.
+  - **Pilot: Card Tracker** (`ebay-tracker`): Postgres only, through its own `tracker` schema and the `postgres` driver, with no Supabase Auth, storage or functions. A low-risk run of inventory, rehearsal, runbook, cutover and verification.
+  - **Then:** Study Buddy (Supabase Auth, 19 row-level security policies, 5 Edge Functions called by a second app), then Expedition (adds storage, `pg_cron` + `pg_net`, a Stripe webhook, and App Store clients; only with the user's go-ahead). AAF community is a stack decision, not a migration: its auth and storage aren't built yet.
 - **Hooks:** a `PostToolUse` hook that runs the project's formatter or linter after edits. Per-stack, so it probably belongs in `/project-setup` as a suggestion.
 
 ## Later (once there's evidence it's needed)
