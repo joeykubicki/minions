@@ -80,6 +80,9 @@ If you have Codex, the `codex-review` add-on lets Claude run the independent rev
 ## Measuring AI usage (optional)
 The `usage-tracking` add-on records how many tokens and how much active time went into building a project, so you can show how efficiently it was built. `/usage-report` writes a committed summary to `docs/ai/USAGE.md`: tokens, active time, an API-equivalent cost estimate, and breakdowns by model, agent, day, and session. The detailed ledger stays local. It works entirely from Claude Code's local transcripts. See [its README](library/addons/usage-tracking/README.md).
 
+## Periodic security audits (optional)
+`security-engineer` reviews each risky change on its own. The `security-audit` add-on adds an audit at milestones: after a big feature, a new integration, or a new add-on, the lead suggests `/security-audit` and runs it once you agree. It reviews everything since the last audit together, so it catches problems that no single diff shows, and it keeps a committed threat model and audit log. Findings that aren't fixed stay in a gitignored local file, so a public repo never lists its open vulnerabilities. See [its README](library/addons/security-audit/README.md).
+
 ## This repo
 
 | Path | What it is |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-12-04
+**Added**
+- **`security-audit` add-on** (`./install.sh <project> --add security-audit`). A security audit at milestones (after a big feature, a new integration or dependency, or a new add-on), alongside `security-engineer`'s review of each risky change.
+  - `/security-audit` covers everything since the last audit, so it catches problems that come from several changes together. `since <rev>`, a path, or `baseline` change the scope. The first run is a baseline of the whole codebase, which starts from a threat model the user corrects.
+  - It also checks the config that changes when integrations and add-ons arrive: dependencies, `.mcp.json`, `.claude/settings.json` hooks and allow rules, agent files, and CI workflows.
+  - The lead suggests an audit and waits for the user to agree. It never starts one on its own.
+  - It reuses the core `security-engineer`, one per area and up to four in parallel. No new agent, and the agent stays without a shell: the lead runs `git` and the project's own scanners, and passes the output on. The audit never installs a scanner.
+  - Two records: `docs/ai/SECURITY.md` (committed: threat model, approved scanners, audit log) and `docs/ai/security-local/open-findings.md` (gitignored: everything not fixed, accepted risks included). A committed list of open findings would tell anyone reading a public repo where the holes are. The skill checks that the local file is ignored before writing to it.
+  - The skill creates `SECURITY.md` on the first run instead of installing it, so `--upgrade` never tries to merge kit changes into a project's own record.
+
 ## 0.6.0 — 2026-12-03
 Installing into a repo that already has its own `CLAUDE.md`. Both existing codebases so far needed this: api-lab, which was merged by hand, and Expedition (an iOS app), which is next.
 

@@ -25,6 +25,8 @@ The kit is "v1" when it's been used for real, not just written. Check these off:
   - ~~**v0.3.0: ledger + report.**~~ Shipped as the `usage-tracking` add-on ([README](library/addons/usage-tracking/README.md)). Not yet included: lines of code changed, and sessions in worktrees outside the project folder.
   - **Next: per-task attribution.** Each request is attributed in this order: (1) the task tag active at its timestamp, set and cleared automatically by `/feature-delivery` and `/bug-fix`, or manually for ad-hoc work; (2) the git branch, unless it's `main`, `master` or `HEAD`; (3) otherwise "untagged", listed by session title. The report shows the share of tokens attributed to a task, so gaps stay visible. Branch-only attribution was ruled out: about 86% of real requests across past projects ran on `main` or `HEAD`.
   - **Later: status line.** A `statusline` add-on showing 5-hour and 7-day limit usage with reset times, read from the status line's `rate_limits` input, plus context % and session cost. It's a user-level setting, so it ships with setup steps rather than through `install.sh`. A history dashboard can come later if there's a real need.
+- **`security-audit` add-on (v0.7.0):** shipped, not used on real work yet.
+  - **Pilot in api-lab:** run a baseline, then one audit after the next large thread. Check that the threat model is right, that cross-change findings show up which `security-engineer` per change didn't report, and that nothing unfixed reaches a committed file.
 - **Hooks:** a `PostToolUse` hook that runs the project's formatter or linter after edits. Per-stack, so it probably belongs in `/project-setup` as a suggestion.
 
 ## Later (once there's evidence it's needed)

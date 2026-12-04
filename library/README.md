@@ -31,5 +31,6 @@ Add-ons are more than one file: scripts, skills, and hooks. `install.sh --add <n
 | --- | --- | --- |
 | [`usage-tracking`](addons/usage-tracking/README.md) | to show how many tokens and how much active time a project took to build | `/usage-report`, a local usage ledger, a `SessionEnd` hook, and a committed `docs/ai/USAGE.md` |
 | [`codex-review`](addons/codex-review/README.md) | Codex as the independent reviewer, run from Claude's session instead of copy-paste | `/codex-review`, a read-only review script with fixed prompts, and an `allow` rule for it |
+| [`security-audit`](addons/security-audit/README.md) | a security audit after big features, new integrations, or new add-ons, covering everything since the last audit | `/security-audit`, a committed threat model and audit log, and a gitignored file for open findings |
 
-Add-ons need whatever their README says (`usage-tracking` needs `python3`; `codex-review` needs the Codex CLI, signed in). Like everything in `template/`, they must stay project-agnostic.
+Add-ons need whatever their README says (`usage-tracking` needs `python3`; `codex-review` needs the Codex CLI, signed in; `security-audit` needs the core `security-engineer` agent). Like everything in `template/`, they must stay project-agnostic.
