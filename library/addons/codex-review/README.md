@@ -36,7 +36,8 @@ The core skills pick it up automatically. When `/codex-review` is installed, `/r
   - If any value appears in the snapshot, for example a key pasted into the code, nothing is sent to Codex.
   - If one appears in Codex's output, the session log and the message are deleted, and no review is written.
 
-  Either way the script exits 4 with the names of the keys, and you should rotate them.
+  Either way the script exits 4 with the names of the keys and the files they were found in (never the values), and you should rotate them.
+- **Not every env value is a secret.** A project ID or a user agent can sit in an env file and in the code. List such keys, one per line, in `.claude/codex-review/not-secret`, and the tripwire skips them. Only you add names there; Claude asks. Codex still can't read the env files.
 - **You see the raw findings.** Codex's final message is saved verbatim with a header: scope, date, Codex version and model. Claude must quote the findings, respond to each one, and send any rejected P0/P1 to you.
 - **It flags self-review.** If the change under review edits the reviewer's own script or prompts, or they have uncommitted edits, the review ran with those edited versions. The script can't prevent that from inside the change, so it puts a "Not fully independent" warning at the top of the review, and such a review can't meet the independent review gate. You review those files yourself.
 - **Reviews are pinned and kept.** When reviewing up to a specific commit, the snapshot holds the files as they are at that commit. The review is published to `--out` in a single step that fails if anything already exists there, so it never overwrites a saved review or writes through a symlink.

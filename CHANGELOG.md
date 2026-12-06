@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 — 2026-12-06
+**Changed (`codex-review`)**
+- **The secret tripwire names the files.** It lists the files each value was found in, never the value, so you can tell a pasted key from a harmless ID. It used to give only the key names.
+- **`.claude/codex-review/not-secret`:** env keys whose values aren't secrets (IDs, user agents, URLs), one per line. The tripwire skips them. Only the human adds names to it. Env files stay unreadable to Codex either way. From api-lab's first review on 0.9.0: the tripwire stopped it because a user agent and a GCP project ID from `.env.local` appear in committed notes.
+
 ## 0.9.0 — 2026-12-06
 Codex reviews no longer have access to secrets, and one table sets review requirements. Asked for by Study Buddy (its Codex design review, MK-03 and MK-03a), and made a hard rule by the user: Codex must never be able to read `.env` files, in any project.
 

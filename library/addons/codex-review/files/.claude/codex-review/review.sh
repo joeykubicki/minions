@@ -228,6 +228,11 @@ if [ "$kind" = design ] && [ ! -e "$snap/code/$doc" ]; then
 fi
 
 # ---- Secret tripwire. ----
+# .claude/codex-review/not-secret lists env keys, one per line, whose values aren't secrets (IDs,
+# user agents, URLs). Only the human adds names to it. The tripwire skips those keys. Env files stay
+# unreadable to Codex either way.
+not_secret="$HERE/not-secret"
+is_not_secret() { [ -f "$not_secret" ] && grep -qx -- "$1" <(sed 's/#.*//; s/[[:space:]]//g' "$not_secret"); }
 # Collect the values in the project's env files (not .env.example and the like), one per line, in a
 # private temporary file. Values that ship to the browser anyway (NEXT_PUBLIC_, VITE_ and similar)
 # and values shorter than 8 characters are skipped. This script reads the values; it never prints them.
@@ -241,6 +246,7 @@ while IFS= read -r -d '' envf; do
     key="${line%%=*}"; val="${line#*=}"
     case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
     case "$key" in NEXT_PUBLIC_*|VITE_*|PUBLIC_*|EXPO_PUBLIC_*|REACT_APP_*|NUXT_PUBLIC_*) continue ;; esac
+    is_not_secret "$key" && continue
     val="${val%"${val##*[![:space:]]}"}"
     case "$val" in \"*\") val="${val#\"}"; val="${val%\"}" ;; \'*\') val="${val#\'}"; val="${val%\'}" ;; esac
     [ "${#val}" -ge 8 ] || continue
@@ -248,12 +254,14 @@ while IFS= read -r -d '' envf; do
   done <"$envf"
 done < <(find . \( -name node_modules -o -name .git \) -prune -o -type f \( -name .env -o -name '.env.*' -o -name '*.env' \) -print0)
 
-# tripwire <what> <path>...: print the names of keys whose values appear in the paths.
+# tripwire <what> <path>...: print the names of keys whose values appear in the paths, and the
+# files they appear in (never the values).
 tripwire() {
-  local what="$1" key val hits=""; shift
+  local what="$1" key val files hits=""; shift
   [ -s "$values" ] || return 0
   while IFS=$'\t' read -r key val; do
-    if grep -rqF -- "$val" "$@" 2>/dev/null; then hits="${hits}  $key"$'\n'; fi
+    files="$(grep -rlF -- "$val" "$@" 2>/dev/null | sed "s#^$snap/code/##; s#^$snap/##" | sort -u | paste -sd, - | sed 's/,/, /g')" || true
+    if [ -n "$files" ]; then hits="${hits}  $key, found in: $files"$'\n'; fi
   done <"$values"
   [ -z "$hits" ] && return 0
   echo "review.sh: secret tripwire: $what contains the value of:" >&2
@@ -262,7 +270,8 @@ tripwire() {
 }
 if ! tripwire "the snapshot Codex would see" "$snap"; then
   echo "Nothing was sent to Codex. Remove the secret from the code or the change (move it into an env file)," >&2
-  echo "and rotate it if it was ever committed or pushed." >&2
+  echo "and rotate it if it was ever committed or pushed. If a key isn't a secret (an ID, a user agent), the" >&2
+  echo "human can add its name to .claude/codex-review/not-secret, and the tripwire will skip it." >&2
   exit 4
 fi
 
