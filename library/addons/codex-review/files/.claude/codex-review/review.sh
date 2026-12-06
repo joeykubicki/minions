@@ -4,28 +4,45 @@
 #   review.sh check                              is Codex installed and signed in?
 #   review.sh code <base> [<target>] [options]   review base..target (no target: the working tree, untracked files included)
 #   review.sh design <doc> [options]             review a design or plan document
+#   review.sh prune                              delete session logs older than 14 days (a SessionStart hook runs this)
 #
 # Options (paths are relative to the project root):
 #   --context <path>   a file the reviewer should also read, such as the task record (repeatable)
 #   --out <path>       where to write the review (default: .claude/codex-review/runs/<run>/review.md)
-#   --print-prompt     print the prompt and stop, without running Codex (works without Codex, e.g. to paste elsewhere)
+#   --print-prompt     print the prompt for a reviewer working in the repo itself, and stop (no Codex needed)
 #
 # Environment: CODEX_REVIEW_MODEL picks the model (default: Codex's default); CODEX_REVIEW_EFFORT the
 # reasoning effort (default: high).
 #
-# Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed or not signed in.
+# Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed, not signed in,
+# or its config isn't safe to run, 4 secret tripwire (a value from a .env file was found where Codex
+# could see it).
 #
-# Codex runs in a read-only sandbox with every MCP server, plugin and app turned off, and is never
-# asked for approval. The prompt is fixed:
-# code-review.md or design-review.md next to this script. Callers pass only revisions and
-# paths, so the reviewer never sees the implementer's case for the change.
+# What Codex can see: a snapshot in a temporary folder, never the project itself.
+#   code/                 the reviewed files: tracked and untracked files, no ignored files, no .git,
+#                         and no .env files (.env, .env.* and *.env are removed, .env.example too)
+#   review/changes.diff   for a code review, the change as a diff (env files left out)
+#   review/context/       the --context files
+# Codex's commands run under a permissions profile that denies reading any .env, .env.* or *.env
+# file anywhere on disk, and the project's checkout, its git data and its other worktrees. They
+# inherit only a core set of environment variables. The prompt is fixed: code-review.md or
+# design-review.md next to this script. Callers pass only revisions and paths, so the reviewer
+# never sees the implementer's case for the change.
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT="$(cd "$HERE/../.." && pwd -P)"
+RUNS="$ROOT/.claude/codex-review/runs"
+LOG_DAYS=14
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
 die() { echo "review.sh: $*" >&2; exit 2; }
+
+# Delete session logs older than LOG_DAYS days. Saved reviews are kept. Never fails.
+prune() {
+  [ -d "$RUNS" ] || return 0
+  find "$RUNS" -type f -name session.log -mtime +"$LOG_DAYS" -exec rm -f {} + 2>/dev/null || true
+}
 
 check() {
   if ! command -v codex >/dev/null 2>&1; then
@@ -39,11 +56,17 @@ check() {
   echo "Codex ready: $(codex --version 2>/dev/null | head -1)"
 }
 
+# Env files never reach Codex. Same names in the snapshot filter, the diff and the deny rules.
+is_env_name() { case "${1##*/}" in .env|.env.*|*.env) return 0 ;; esac; return 1; }
+ENV_PATHSPEC=(':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*' ':(exclude,glob)**/*.env')
+
 [ $# -ge 1 ] || usage
 kind="$1"; shift
 case "$kind" in
   check) check; exit $? ;;
+  prune) prune; exit 0 ;;
   code|design) ;;
+  -h|--help) usage ;;
   *) usage ;;
 esac
 
@@ -61,46 +84,72 @@ done
 
 cd "$ROOT"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not a git repository: $ROOT"
+
+# A path the caller passes must stay inside the project and must not be an env file.
+check_path() {
+  case "$1" in /*|../*|*/../*|..) die "$2 must be a path inside the project: $1" ;; esac
+  ! is_env_name "$1" || die "$2 is an env file, which the reviewer never sees: $1"
+  [ -e "$1" ] || die "$2 not found: $1"
+}
+
 npos=${#positional[@]}
+target=""
 if [ "$kind" = code ]; then
   [ "$npos" -ge 1 ] && [ "$npos" -le 2 ] || die "usage: review.sh code <base> [<target>]"
   base="$(git rev-parse --verify --quiet "${positional[0]}^{commit}")" || die "not a revision: ${positional[0]}"
   if [ "$npos" -eq 2 ]; then
     target="$(git rev-parse --verify --quiet "${positional[1]}^{commit}")" || die "not a revision: ${positional[1]}"
-    scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them. Read the code around them as it is at the target, with \`git show $target:<path>\`, not from disk, which may differ."
+    scope="the changes from commit $base to commit $target. The diff is in \`review/changes.diff\`. \`code/\` holds the project's files as they are at commit $target."
+    repo_scope="the changes from commit $base to commit $target. Run \`git diff $base $target\` to see them. Read the code around them as it is at the target, with \`git show $target:<path>\`, not from disk, which may differ."
     label="\`$base..$target\`"
   else
-    scope="the changes from commit $base to the current working tree, untracked files included. Run \`git diff $base\` and \`git status --short\`, read untracked files directly, and read the code around the changes."
+    scope="the changes from commit $base to the working tree, uncommitted and untracked files included. The diff is in \`review/changes.diff\`. \`code/\` holds the project's files as they are in the working tree."
+    repo_scope="the changes from commit $base to the current working tree, untracked files included. Run \`git diff $base\` and \`git status --short\`, read untracked files directly, and read the code around the changes."
     label="\`$base\` to the working tree (uncommitted changes included)"
   fi
 else
   [ "$npos" -eq 1 ] || die "usage: review.sh design <doc>"
   doc="${positional[0]}"
-  [ -f "$doc" ] || die "file not found: $doc"
+  check_path "$doc" "the design document"
+  [ -f "$doc" ] || die "not a file: $doc"
   if head="$(git rev-parse --verify --quiet HEAD)"; then
-    scope="the design in \`$doc\`, against the code at commit $head plus any uncommitted changes."
+    scope="the design in \`code/$doc\`, against the code in \`code/\` (commit $head plus any uncommitted changes)."
+    repo_scope="the design in \`$doc\`, against the code at commit $head plus any uncommitted changes."
     label="\`$doc\` at \`$head\`"
   else
-    scope="the design in \`$doc\`. The repository has no commits yet, so review it against the files in the working tree."
+    scope="the design in \`code/$doc\`. The repository has no commits yet, so review it against the files in \`code/\`."
+    repo_scope="the design in \`$doc\`. The repository has no commits yet, so review it against the files in the working tree."
     label="\`$doc\` (no commits yet)"
   fi
 fi
 
-ctx=""; ctx_list=""
+ctx=""; repo_ctx=""; ctx_list=""
 for c in ${context[@]+"${context[@]}"}; do
-  [ -e "$c" ] || die "context file not found: $c"
-  ctx="${ctx}Also read \`$c\` from disk, as it is now, for this task's context, such as its acceptance criteria."$'\n'
+  check_path "$c" "the context file"
+  [ -f "$c" ] || die "the context file is not a file: $c"
+  ctx="${ctx}Also read \`review/context/$c\` for this task's context, such as its acceptance criteria."$'\n'
+  repo_ctx="${repo_ctx}Also read \`$c\` from disk, as it is now, for this task's context, such as its acceptance criteria."$'\n'
   ctx_list="${ctx_list:+$ctx_list, }\`$c\`"
 done
 
-prompt=""
-while IFS= read -r line || [ -n "$line" ]; do
-  if [ "$line" = "{{CONTEXT}}" ]; then prompt="$prompt$ctx"; continue; fi
-  line="${line//"{{SCOPE}}"/$scope}"
-  prompt="$prompt$line"$'\n'
-done < "$HERE/$kind-review.md"
+layout="You are working in a snapshot of the project, not the project itself. \`code/\` holds the project's files, without git history and without ignored files. Env files (\`.env\` and the like) were removed on purpose and can't be read anywhere: don't look for them, and don't report their absence as a finding. When the project's instructions name a path such as \`AGENTS.md\`, look for it under \`code/\`."
+repo_layout="You are working in the project's repository."
 
-if [ "$print_only" -eq 1 ]; then printf '%s' "$prompt"; exit 0; fi
+render() { # render <layout> <scope> <context>
+  local p="" line used=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "$line" = "{{CONTEXT}}" ]; then p="$p$3"; continue; fi
+    if [ "$line" = "{{LAYOUT}}" ]; then p="$p$1"$'\n'; used=1; continue; fi
+    line="${line//"{{SCOPE}}"/$2}"
+    p="$p$line"$'\n'
+  done < "$HERE/$kind-review.md"
+  # A prompt customized before {{LAYOUT}} existed still gets it, first.
+  [ "$used" -eq 1 ] || p="$1"$'\n\n'"$p"
+  printf '%s' "$p"
+}
+
+if [ "$print_only" -eq 1 ]; then render "$repo_layout" "$repo_scope" "$repo_ctx"; exit 0; fi
+prompt="$(render "$layout" "$scope" "$ctx")"
 
 if [ -n "$out" ] && { [ -e "$out" ] || [ -L "$out" ]; }; then
   die "won't overwrite $out: choose a new --out path (e.g. the next round's file)"
@@ -128,20 +177,128 @@ if [ "$(printf '%s' "$servers" | tr -d '[:space:]')" != "[]" ]; then
   exit 3
 fi
 
+prune
+
+# ---- The snapshot: the only folder Codex works in. ----
+snap="$(mktemp -d "${TMPDIR:-/tmp}/codex-review-snapshot.XXXXXX")"
+snap="$(cd "$snap" && pwd -P)"
+values=""
+msg=""
+cleanup() { rm -rf -- "${snap:?}"; [ -z "$values" ] || rm -f -- "$values"; [ -z "$msg" ] || rm -f -- "$msg"; }
+trap cleanup EXIT
+case "$snap/" in "$ROOT/"*) die "the temporary folder is inside the project ($snap); set TMPDIR elsewhere" ;; esac
+mkdir -p "$snap/code" "$snap/review/context"
+
+if [ -n "$target" ]; then
+  git archive --format=tar "$target" | tar -xf - -C "$snap/code"
+else
+  # Tracked and untracked files, no ignored ones; files deleted from the working tree are skipped.
+  list="$snap/review/.files"
+  : >"$list"
+  while IFS= read -r -d '' f; do
+    if { [ -f "$f" ] || [ -L "$f" ]; } && ! is_env_name "$f"; then printf '%s\0' "$f" >>"$list"; fi
+  done < <(git ls-files -z -co --exclude-standard --deduplicate)
+  [ ! -s "$list" ] || tar --no-recursion --null -T "$list" -cf - | tar -xf - -C "$snap/code"
+  rm -f -- "$list"
+fi
+find "$snap/code" \( -name .env -o -name '.env.*' -o -name '*.env' \) -exec rm -rf {} + 2>/dev/null || true
+
+if [ "$kind" = code ]; then
+  diff_file="$snap/review/changes.diff"
+  if [ -n "$target" ]; then
+    git diff --no-color --no-ext-diff "$base" "$target" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
+  else
+    git diff --no-color --no-ext-diff "$base" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
+    while IFS= read -r -d '' f; do
+      if [ ! -f "$f" ] || is_env_name "$f"; then continue; fi
+      git diff --no-color --no-ext-diff --no-index -- /dev/null "$f" >>"$diff_file" || true
+    done < <(git ls-files -z -o --exclude-standard)
+  fi
+fi
+for c in ${context[@]+"${context[@]}"}; do
+  mkdir -p "$snap/review/context/$(dirname "$c")"
+  if [ -n "$target" ] && git cat-file -e "$target:$c" 2>/dev/null; then
+    git show "$target:$c" >"$snap/review/context/$c"
+  else
+    cp -- "$c" "$snap/review/context/$c"
+  fi
+done
+if [ "$kind" = design ] && [ ! -e "$snap/code/$doc" ]; then
+  mkdir -p "$snap/code/$(dirname "$doc")"; cp -- "$doc" "$snap/code/$doc"
+fi
+
+# ---- Secret tripwire. ----
+# Collect the values in the project's env files (not .env.example and the like), one per line, in a
+# private temporary file. Values that ship to the browser anyway (NEXT_PUBLIC_, VITE_ and similar)
+# and values shorter than 8 characters are skipped. This script reads the values; it never prints them.
+values="$(mktemp "${TMPDIR:-/tmp}/codex-review-values.XXXXXX")"
+chmod 600 "$values"
+while IFS= read -r -d '' envf; do
+  case "${envf##*/}" in *.example|*.sample|*.template|*.dist) continue ;; esac
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"; line="${line#export }"
+    case "$line" in [A-Za-z_]*=*) ;; *) continue ;; esac
+    key="${line%%=*}"; val="${line#*=}"
+    case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+    case "$key" in NEXT_PUBLIC_*|VITE_*|PUBLIC_*|EXPO_PUBLIC_*|REACT_APP_*|NUXT_PUBLIC_*) continue ;; esac
+    val="${val%"${val##*[![:space:]]}"}"
+    case "$val" in \"*\") val="${val#\"}"; val="${val%\"}" ;; \'*\') val="${val#\'}"; val="${val%\'}" ;; esac
+    [ "${#val}" -ge 8 ] || continue
+    printf '%s\t%s\n' "$key (${envf#./})" "$val" >>"$values"
+  done <"$envf"
+done < <(find . \( -name node_modules -o -name .git \) -prune -o -type f \( -name .env -o -name '.env.*' -o -name '*.env' \) -print0)
+
+# tripwire <what> <path>...: print the names of keys whose values appear in the paths.
+tripwire() {
+  local what="$1" key val hits=""; shift
+  [ -s "$values" ] || return 0
+  while IFS=$'\t' read -r key val; do
+    if grep -rqF -- "$val" "$@" 2>/dev/null; then hits="${hits}  $key"$'\n'; fi
+  done <"$values"
+  [ -z "$hits" ] && return 0
+  echo "review.sh: secret tripwire: $what contains the value of:" >&2
+  printf '%s' "$hits" >&2
+  return 4
+}
+if ! tripwire "the snapshot Codex would see" "$snap"; then
+  echo "Nothing was sent to Codex. Remove the secret from the code or the change (move it into an env file)," >&2
+  echo "and rotate it if it was ever committed or pushed." >&2
+  exit 4
+fi
+
+# ---- The permissions profile: read-only, plus denied reads. ----
+toml_str() { local s="${1//\\/\\\\}"; s="${s//\"/\\\"}"; printf '"%s"' "$s"; }
+deny=("/**/.env" "/**/.env.*" "/**/*.env" "$ROOT")
+common="$(git rev-parse --git-common-dir)"; deny+=("$(cd "$common" && pwd -P)")
+while IFS= read -r wt; do
+  if [ -d "$wt" ]; then deny+=("$(cd "$wt" && pwd -P)"); fi
+done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+fs=""; seen=$'\n'
+for d in "${deny[@]}"; do # a repeated key would make the TOML invalid
+  case "$seen" in *$'\n'"$d"$'\n'*) continue ;; esac
+  seen="$seen$d"$'\n'
+  fs="${fs:+$fs,}$(toml_str "$d")=\"deny\""
+done
+
 # One directory per run, so reviews started at the same moment never share files.
-mkdir -p .claude/codex-review/runs
-run="$(mktemp -d ".claude/codex-review/runs/$(date +%Y%m%d-%H%M%S)-$kind.XXXX")"
+mkdir -p "$RUNS"
+run="$(mktemp -d "$RUNS/$(date +%Y%m%d-%H%M%S)-$kind.XXXX")"
 report="$run/review.md"
 log="$run/session.log"
 [ -z "$out" ] || mkdir -p "$(dirname "$out")"
 msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
-trap 'rm -f "$msg"' EXIT
 
-echo "Running a Codex $kind review of $label (read-only). This usually takes 1-10 minutes." >&2
-# The sandbox covers shell commands only, so also shut out every tool that isn't built in:
-# no user config (its MCP servers, plugins, hooks and rules), and no account apps, plugins,
-# browser or computer use. Verified with codex-cli 0.173.0 (see the add-on's README).
-args=(exec -C "$ROOT" -s read-only -c 'approval_policy="never"'
+echo "Running a Codex $kind review of $label (read-only, on a snapshot). This usually takes 1-10 minutes." >&2
+# Codex's commands run under the profile above. It doesn't cover tools outside Codex, so also shut
+# out every tool that isn't built in: no user config (its MCP servers, plugins, hooks and rules),
+# and no account apps, plugins, browser or computer use. Verified with codex-cli 0.173.0 (see the
+# add-on's README). Don't add --sandbox or sandbox_mode: either one makes Codex ignore the profile.
+args=(exec -C "$snap" --skip-git-repo-check
+  -c 'default_permissions="codex-review"'
+  -c 'permissions.codex-review.extends=":read-only"'
+  -c "permissions.codex-review.filesystem={$fs}"
+  -c 'shell_environment_policy.inherit="core"'
+  -c 'approval_policy="never"'
   --ignore-user-config --ignore-rules
   --disable apps --disable plugins --disable remote_plugin --disable computer_use
   --disable browser_use --disable browser_use_external --disable hooks
@@ -156,7 +313,15 @@ store="$(sed -n 's/^[[:space:]]*cli_auth_credentials_store[[:space:]]*=[[:space:
 [ -z "$store" ] || args+=(-c "cli_auth_credentials_store=\"$store\"")
 
 status=0
-printf '%s' "$prompt" | codex "${args[@]}" - >"$log" 2>&1 || status=$?
+printf '%s' "$prompt" | (cd "$snap" && codex "${args[@]}" -) >"$log" 2>&1 || status=$?
+
+# Check Codex's output before anything is published. On a match, delete it and stop.
+if ! tripwire "Codex's output" "$log" "$msg"; then
+  rm -f -- "$log" "$msg"; rmdir "$run" 2>/dev/null || true
+  echo "The session log and Codex's message were deleted, and no review was written." >&2
+  echo "Rotate the keys listed above: treat them as exposed." >&2
+  exit 4
+fi
 
 if [ "$status" -ne 0 ] || [ ! -s "$msg" ]; then
   echo "Codex failed (exit $status). Last lines of $log:" >&2
@@ -173,14 +338,18 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
   echo "- Scope: $label"
   [ -z "$ctx_list" ] || echo "- Context: $ctx_list"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
-  echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}${effort:+ ($effort effort)}, read-only, no integrations"
-  echo "- Full session log (local only): \`$log\`"
+  echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}${effort:+ ($effort effort)}, read-only on a snapshot, no env files, no integrations"
+  echo "- Full session log (local only, deleted after $LOG_DAYS days): \`$log\`"
   echo
   echo "Codex's final message, verbatim:"
   echo
   echo "---"
   echo
-  cat "$msg"
+  # Paths into the snapshot, which is deleted after the run, become project paths.
+  awk -v a="$snap/code/" -v b="$snap/" '{
+    while ((i = index($0, a)) > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(a))
+    while ((i = index($0, b)) > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(b))
+    print }' "$msg"
   echo
 } >"$report"
 

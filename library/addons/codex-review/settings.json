@@ -3,5 +3,18 @@
     "allow": [
       "Bash(bash .claude/codex-review/review.sh *)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/codex-review/review.sh\" prune >/dev/null 2>&1 || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

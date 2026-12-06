@@ -6,6 +6,17 @@ This project's `.claude/agents/`, `.claude/skills/`, and `docs/ai/` came from th
 - Installed: {{DATE}}
 - Kit source: {{SOURCE}}
 
+## Setup decisions
+<!--
+  How this project uses the kit, decided with the human: which kit pieces it uses or leaves out,
+  and where its tasks, decisions and reviews go. Write decisions here as soon as they're made,
+  including ones made from the kit's own repo before /project-setup runs. /project-setup reads
+  this section first and applies it, rather than deciding again.
+  Format: - DATE decision — why
+  e.g. - 2026-12-06 task records in docs/work/ — keeps the roadmap out of CLAUDE.md, which loads every session
+-->
+- none yet
+
 ## Library additions
 <!-- Optional agents and add-ons from the kit library, e.g. - database-engineer: Postgres schema work (added 2026-11-20) -->
 - none yet

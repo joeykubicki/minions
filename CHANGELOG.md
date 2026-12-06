@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.0 — 2026-12-06
+Codex reviews no longer have access to secrets, and one table sets review requirements. Asked for by Study Buddy (its Codex design review, MK-03 and MK-03a), and made a hard rule by the user: Codex must never be able to read `.env` files, in any project.
+
+**Changed (`codex-review`)**
+- **Codex reviews a snapshot, not the project.** `review.sh` copies the reviewed files into a temporary folder and runs Codex there:
+  - `code/`: tracked and untracked files, with no ignored files, no `.git`, and no `.env`, `.env.*` or `*.env` files (`.env.example` included). This holds even for an env file committed to git.
+  - `review/changes.diff`: the change, for a code review.
+  - `review/context/`: the `--context` files.
+
+  The prompts read the diff file instead of running `git diff`, and they now ask Codex to read `CLAUDE.md` as well as `AGENTS.md` (from aaf-portal, whose shared facts are in `CLAUDE.md`). Links in the review are rewritten from the snapshot to project paths.
+- **Codex's sandbox blocks reading env files anywhere on disk.** `review.sh` drops `--sandbox read-only` for a Codex permissions profile that extends `:read-only` and denies `/**/.env`, `/**/.env.*`, `/**/*.env`, the project's checkout, its git data and its other worktrees. Commands also inherit only core environment variables. Before this, Codex's commands could read any file on the machine and inherited Claude Code's token. Tested with codex-cli 0.173.0:
+  - `cat`, `grep -r`, Python and a symlink were blocked; `.env.example` and normal files stayed readable.
+  - A real review of a synthetic project with an ignored `.env.local`, a committed `.env.production`, an ignored notes file, a secret in git history and a sibling worktree had none of them in its inputs, its log or the review.
+
+  Known gap, in the README: a hard link to an env file under another name, made beforehand.
+- **Secret tripwire.** The script compares the snapshot, and then Codex's output, against the values in the project's env files, without printing them. Public browser values and short values are skipped. On a match it sends nothing to Codex, or deletes the log and writes no review, and exits 4 with the key names. `/codex-review` stops and tells the human to rotate them.
+- **Session logs are deleted after 14 days**, by `review.sh` on every run and by a new `SessionStart` hook (`review.sh prune`). Reviews are kept.
+- **`--print-prompt`** prints a prompt for a reviewer working in the repo itself, as before. A prompt customized before this version, without the new `{{LAYOUT}}` line, gets the snapshot description added at the top.
+- README: how the protection works and was tested, and how to trust the reviewer you install (Study Buddy's MK-01 procedure).
+
+**Changed (core)**
+- **`ROUTING.md` is the only place that sets review requirements.** Its tier table has a new "Reviews required" column. Tier 1 needs `code-reviewer`. Tier 2 adds `qa-engineer`. Tier 3 adds `security-engineer` and an independent review. `/feature-delivery`, `/bug-fix`, `/review-change`, `LEAD.md` and `/codex-review` point to that table instead of keeping their own lists. Before this, they disagreed: `/bug-fix` skipped Tier 2. From Study Buddy (MK-04).
+- **One line names the manual fallback.** It's in `ROUTING.md`'s new "Independent review" section. Projects without `CODEX_HANDOFF.md` change that line, and nothing else points to the file. `/project-setup` checks that the file it names exists. From Study Buddy (MK-04).
+- **`ROUTING.md` has a "This project" section** for routing rules that differ from the kit's, e.g. a stricter plan-first rule. From Expedition, where `/project-setup` had to invent one.
+- **`MINIONS.md` has a "Setup decisions" section, and `/project-setup` reads it first.** Decisions made in another session, for example from the kit's own repo before the install, are applied instead of being decided again. Expedition's setup undid two decisions made that way (ADRs and task records), because the session that ran `/project-setup` couldn't see them. For projects installed earlier, `/project-setup` adds the section.
+- **A project's own `AGENTS.md`:** the installer no longer says "fill in AGENTS.md" when it kept the project's file. It says the kit's sections still need adding, and `/project-setup` offers to add them. For the file Next.js generates, they go below its marked block, which `next dev` rewrites. From aaf-portal.
+
+**Upgrade notes**
+- `--upgrade` brings the new files and merges the hook. If you edited `review.sh` or the prompts, check the merge, and make sure the prompts still have the `{{LAYOUT}}` line.
+- After upgrading, run one small review and check that it says "read-only on a snapshot" in its header.
+- `ROUTING.md`: if you added your own routing section, the merge leaves it next to the new, empty "This project" section. Move your rules into "This project". If you edited a skill's review step, `--upgrade` lists it under "Needs you": keep your rule, and point the rest at `ROUTING.md`.
+- `MINIONS.md` keeps its content on upgrade, so run `/project-setup` or copy the "Setup decisions" section from `template/docs/ai/MINIONS.md` by hand.
+
 ## 0.8.1 — 2026-12-06
 **Fixed**
 - **`.claude/settings.json` now blocks `.env` files in subfolders too**, e.g. `server/supabase/.env`. The rules were `Read(./.env)` and so on, which only covered the project root. They're now `Read(**/.env)` etc., with the same list of file names, so `.env.example` can still be read. A broader `Read(**/.env.*)` was tried and dropped: it also blocks `.env.example`, and an allow rule can't override a deny. Tested headlessly on a project with root and nested `.env`, `.env.local`, `.env.production` and `.env.example`. Found in a throwaway install of Expedition, whose secrets are in `server/supabase/.env`.

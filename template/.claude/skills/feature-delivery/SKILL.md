@@ -17,7 +17,7 @@ Classify the risk tier with `docs/ai/ROUTING.md` first. If it's actually Tier 0â
 - Auth, secrets, user data, payments, or other escalation triggers: also delegate to `security-engineer` for a design-level review.
 - If the project has added library agents (see `docs/ai/MINIONS.md`), use them where relevant, e.g. `product-designer` for new UI or `database-engineer` for schema changes.
 - Reconcile conflicting advice. Record the plan in the task record and draft an ADR for significant decisions.
-- **Tier 3:** get the human's explicit approval of the plan before writing code. An independent design review is recommended: `/codex-review design <task record>` if it's installed, otherwise `docs/ai/CODEX_HANDOFF.md`.
+- **Tier 3:** get the human's explicit approval of the plan before writing code. An independent review of the plan is recommended, as `docs/ai/ROUTING.md` ("Independent review") describes, e.g. `/codex-review design <task record>`.
 
 ## 3. Implement
 - Implement in the main session by default. Delegate only disjoint pieces, never overlapping files in parallel.
@@ -25,11 +25,11 @@ Classify the risk tier with `docs/ai/ROUTING.md` first. If it's actually Tier 0â
 
 ## 4. Verify
 - Run the project's real checks (see `AGENTS.md`). Delegate test-writing to `qa-engineer` for independent coverage of the acceptance criteria.
-- Delegate to `code-reviewer`, plus `security-engineer` if triggers apply. QA and review can run in parallel against the same snapshot.
+- Run the reviews the tier requires (the "Reviews required" column in `docs/ai/ROUTING.md`). QA and review can run in parallel against the same snapshot.
 - Fix confirmed findings, re-run checks, and re-review the changed parts.
 
 ## 5. Close out
-- **Tier 3:** get an independent code review. Run `/codex-review` if it's installed. Otherwise request one through `docs/ai/CODEX_HANDOFF.md`, and mark it pending until findings actually arrive.
+- If the tier requires an independent review, get one as `docs/ai/ROUTING.md` ("Independent review") describes, and mark it pending until findings actually arrive.
 - Update `docs/project/*` and ADRs if durable facts changed.
 - Report: each acceptance criterion with evidence, checks run, review verdicts and dispositions, open risks, and decisions the human still needs to make.
 - Don't merge or deploy without approval.

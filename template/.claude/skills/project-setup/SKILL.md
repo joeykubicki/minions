@@ -5,6 +5,8 @@ description: First-time setup after installing the minions kit. Fills AGENTS.md 
 
 Set up this project's AI-team docs. Work in this order and keep the human in the loop.
 
+**Read `docs/ai/MINIONS.md` → "Setup decisions" first.** The human already made those decisions, possibly in another session. Apply them, and don't ask about them again. If one conflicts with what you find in the repo, show the conflict and ask; don't override it quietly. Record each new decision there as it's made. If the section is missing (the kit was installed before v0.9.0), add it above "Library additions", copying it from the kit's `template/docs/ai/MINIONS.md`.
+
 ## 1. Detect the situation
 - **Existing codebase:** there is real application code. Derive facts from evidence: manifests, lockfiles, CI config, READMEs, scripts, directory layout.
 - **New / greenfield:** little or no code yet. You can't infer facts, so **interview the human**. Ask a few short questions at a time: what it is and who it's for, the core use cases, explicit non-goals, the intended stack and platform, constraints (budget, deadline, hosting), and what "v1 done" looks like.
@@ -14,9 +16,11 @@ Set up this project's AI-team docs. Work in this order and keep the human in the
 ## 2. Connect an existing `CLAUDE.md` to the kit
 Skip this step if `CLAUDE.md` is the kit's own. Show each change and ask before making it.
 - **Import the lead instructions.** If `CLAUDE.md` has no `@docs/ai/LEAD.md` line, offer to add one near the top, on its own line and outside code blocks. If it has its own copy of the kit's "Claude Code: lead engineer" section (from a kit older than v0.6), offer to replace that section with the import, so the instructions don't load twice.
-- **Decide about `AGENTS.md`.** If the project had an `AGENTS.md` before the kit, read it and work out who it's for. If it's written for another tool alone (e.g. it gives Codex a reviewer role), don't import it into `CLAUDE.md`, and offer to copy the kit's "Operating rules" that fit into `CLAUDE.md` instead. If the kit installed `AGENTS.md`, recommend importing it with `@AGENTS.md` for its operating rules, with "Project at a glance" filled in step 3. If the human would rather not have it, delete it and log that in `docs/ai/MINIONS.md`.
-- **Report conflicts.** List where the project's existing rules and the kit's cover the same ground: review, routing tiers, task records, commit and push rules, testing. The project's rules win (`docs/ai/LEAD.md` says so). For each, ask whether to tailor the kit file to match, and log any change under "Local customizations" in `docs/ai/MINIONS.md`.
+- **Decide about `AGENTS.md`.** If the project had an `AGENTS.md` before the kit, read it and work out who it's for. If it's written for another tool alone (e.g. it gives Codex a reviewer role), don't import it into `CLAUDE.md`, and offer to copy the kit's "Operating rules" that fit into `CLAUDE.md` instead. If it's the file Next.js generates (a block between `<!-- BEGIN:nextjs-agent-rules -->` and `<!-- END:nextjs-agent-rules -->`), keep that block untouched and offer to add the kit's "Project at a glance" and "Operating rules" below it, then import it with `@AGENTS.md`. If the kit installed `AGENTS.md`, recommend importing it with `@AGENTS.md` for its operating rules, with "Project at a glance" filled in step 3. If the human would rather not have it, delete it and log that in `docs/ai/MINIONS.md`.
+- **Report conflicts.** List where the project's existing rules and the kit's cover the same ground: review, routing tiers, task records, commit and push rules, testing. The project's rules win (`docs/ai/LEAD.md` says so). For each, ask whether to tailor the kit file to match. Put routing and review differences in `docs/ai/ROUTING.md` → "This project", rather than editing the tier table. Log any change under "Local customizations" in `docs/ai/MINIONS.md`.
 - **Mention the subfolder caveat.** Imports load when Claude starts in the project root. Started in a subfolder, Claude asks once to approve them, and headless runs (`claude -p`) skip them silently.
+
+- **Check the manual review fallback.** `docs/ai/ROUTING.md` → "Independent review" names `docs/ai/CODEX_HANDOFF.md` for reviews when `/codex-review` isn't installed. If that file isn't in the project, ask where manual independent reviews should go, and update that line.
 
 ## 3. Fill the docs
 Fill each in place. Keep the existing headings. Replace `TBD` only with facts you verified or the human told you. Leave real unknowns as `TBD`.

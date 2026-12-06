@@ -206,10 +206,21 @@ elif [ "$agents_md_existed" -eq 1 ]; then
   echo "NOTE: your existing AGENTS.md was kept, and CLAUDE.md imports it, so Claude and every"
   echo "subagent will follow it. Check that it's written for Claude too, not for another tool alone."
 fi
+if [ "$agents_md_existed" -eq 1 ]; then
+  echo
+  echo "Your AGENTS.md was kept, so it doesn't have the kit's 'Project at a glance' and 'Operating rules'"
+  echo "yet. /project-setup offers to add them."
+  if grep -q 'BEGIN:nextjs-agent-rules' "$TARGET/AGENTS.md"; then
+    echo "It holds the block Next.js generates. Keep that block as it is: the kit's sections go below it."
+  fi
+  setup_step="Run /project-setup to add the kit's sections to AGENTS.md, fill in docs/project/, and connect your own CLAUDE.md if you had one."
+else
+  setup_step="Run /project-setup to fill in AGENTS.md and docs/project/, and to connect your own CLAUDE.md if you had one."
+fi
 cat <<EOF
 
 Next steps:
   1. cd "$TARGET" && claude
-  2. Run /project-setup to fill in AGENTS.md and docs/project/, and to connect your own CLAUDE.md if you had one.
+  2. $setup_step
   3. Ask Claude "Which subagents can you use?" to check the core agents loaded.
 EOF

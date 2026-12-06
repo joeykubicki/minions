@@ -2,14 +2,27 @@
 
 Choose process by **consequence, not line count**. Use the fewest roles that actually reduce risk. Most work should be Tier 0–1.
 
-| Tier | Examples | Process |
-| --- | --- | --- |
-| 0 — trivial | Typo, copy change, config value, isolated style tweak | Lead implements and verifies. No subagents, no task record. |
-| 1 — routine | Local bug, small component, internal behavior change | Lead implements → targeted tests → `code-reviewer`. |
-| 2 — feature | New flow, screen, integration, cross-module change | `/feature-delivery`: task record + acceptance criteria, `system-architect` if crossing modules, `qa-engineer` + `code-reviewer`. |
-| 3 — high-risk | Auth, payments, privacy/PII, destructive migration, public API change, major architecture change | Tier 2, plus: human approves the plan before coding, `security-engineer`, migration and rollback plan, **independent** review (Codex or human), and human release approval. |
+| Tier | Examples | Process | Reviews required |
+| --- | --- | --- | --- |
+| 0 — trivial | Typo, copy change, config value, isolated style tweak | Lead implements and verifies. No subagents, no task record. | None beyond your own check. |
+| 1 — routine | Local bug, small component, internal behavior change | Lead implements → targeted tests. | `code-reviewer` |
+| 2 — feature | New flow, screen, integration, cross-module change | `/feature-delivery`: task record + acceptance criteria, `system-architect` if crossing modules. | `code-reviewer` and `qa-engineer` |
+| 3 — high-risk | Auth, payments, privacy/PII, destructive migration, public API change, major architecture change | Tier 2, plus: human approves the plan before coding, migration and rollback plan, and human release approval. | Tier 2's, plus `security-engineer` and an **independent review** of the code. An independent review of the plan is recommended. |
 
-**Escalation triggers.** These bump a change to Tier 3 regardless of size: authorization, secrets, user data exposure, production state, irreversible operations, money, or breaking a public interface. Never downgrade a task to avoid review.
+This table is the only place that says which reviews a tier needs. The skills (`/feature-delivery`, `/bug-fix`, `/review-change`) follow it rather than keeping their own lists, so change it here.
+
+**Escalation triggers.** These bump a change to Tier 3 regardless of size: authorization, secrets, user data exposure, production state, irreversible operations, money, or breaking a public interface. `security-engineer` reviews any change that hits one. Never downgrade a task to avoid review.
+
+## Independent review
+A review by another model or a human. Claude's own subagents never count, however fresh their context.
+- If `/codex-review` is installed, run it.
+- Otherwise, use the manual handoff: `docs/ai/CODEX_HANDOFF.md`. If this project left that file out, change this line to where its manual reviews go.
+
+Until the findings actually arrive, the review is **pending**.
+
+## This project
+<!-- Rules that change the tiers above for this project, e.g. "plan approval for anything beyond a small fix" or "auth, RLS and migrations are always Tier 3". The project's rules win over the kit's. Log the change in docs/ai/MINIONS.md. -->
+- none yet
 
 ## Core agents (installed by default)
 | Agent | Use when | Why it's a subagent |

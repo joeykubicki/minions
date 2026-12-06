@@ -8,8 +8,8 @@ Review: $ARGUMENTS (blank means the current working tree vs. HEAD, including rel
 
 1. **Pin the scope.** Resolve the exact base and target revisions and list the files in scope. State them in the report so the verdict is tied to a specific snapshot.
 2. **Classify risk** with `docs/ai/ROUTING.md` from what the diff actually touches.
-3. **Delegate** to `code-reviewer` with the scope. If escalation triggers apply, also delegate to `security-engineer`. Run them in parallel when both apply.
+3. **Delegate** the reviews the tier requires (the "Reviews required" column in `docs/ai/ROUTING.md`), with the scope. Run them in parallel.
 4. **Make no edits** during review. That includes "quick fixes."
 5. **Consolidate.** Deduplicate findings, sort by severity per `docs/ai/REVIEW_PROTOCOL.md`, and drop anything you can't support with evidence.
-6. **Independent review.** For Tier 3: if `/codex-review` is installed, run it on the same scope. Otherwise, prepare the prompt from `docs/ai/CODEX_HANDOFF.md` with the real revisions filled in, and mark the independent gate **pending**.
+6. **Independent review.** If the tier requires one, get it on the same scope as `docs/ai/ROUTING.md` ("Independent review") describes, with the real revisions filled in. Mark the independent gate **pending** until findings arrive.
 7. **Report:** scope, findings, checks run and not run, verdict, and gate status.

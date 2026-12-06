@@ -11,19 +11,35 @@ Lets Claude get an independent review from Codex without you copying prompts bet
 | Installed file | What it does |
 | --- | --- |
 | `.claude/skills/codex-review/SKILL.md` | `/codex-review code <base> [<target>]` or `/codex-review design <doc>`. It runs the review, shows you Codex's findings verbatim, and has Claude respond to each one. |
-| `.claude/codex-review/review.sh` | Runs `codex exec` in a read-only sandbox with a fixed prompt, and writes the review to a file. `check` tells you whether Codex is ready. `--print-prompt` prints the prompt without running Codex, so you can paste it into another reviewer. |
+| `.claude/codex-review/review.sh` | Runs `codex exec` on a snapshot of the code with a fixed prompt, and writes the review to a file. `check` tells you whether Codex is ready. `prune` deletes old session logs. `--print-prompt` prints a prompt for a reviewer working in the repo itself, without running Codex, so you can paste it into another reviewer. |
 | `.claude/codex-review/code-review.md`, `design-review.md` | The fixed prompts. Edit them to tune the reviewer for a project. |
-| `.claude/codex-review/.gitignore` | Keeps local runs out of git. Each run gets its own folder in `runs/`, holding the review and the full session log. |
+| `.claude/codex-review/.gitignore` | Keeps local runs out of git. Each run gets its own folder in `runs/`, holding the review and the full session log. Session logs are deleted after 14 days; reviews are kept. |
 | `allow` rule in `.claude/settings.json` | Lets Claude run `review.sh` without asking each time. |
+| `SessionStart` hook in `.claude/settings.json` | Runs `review.sh prune` at the start of every session, so logs from an abandoned review are cleaned up too. It never blocks a session. |
 
 The core skills pick it up automatically. When `/codex-review` is installed, `/review-change` and `/feature-delivery` use it for the Tier 3 independent review. Without it, they fall back to the manual handoff and mark the review pending.
 
 ## How it keeps the review independent
 - **Claude can't steer the prompt.** It passes only revisions and file paths. The prompt comes from the template files, so Codex never sees Claude's case for the change.
 - **Codex can't change anything.** The read-only sandbox only covers shell commands, so the script also shuts out every tool that isn't built into Codex. It ignores your Codex config (its MCP servers, plugins, hooks and rules), and turns off account apps (such as Google Drive), plugins, browser use and computer use. Codex is never asked for approval. Tested with codex-cli 0.173.0: shell writes and `apply_patch` both fail, and only built-in tools are available. System-wide or company-managed Codex config still loads, so before each review the script checks whether that adds MCP servers, and refuses to run (exit 3) if it does. Checks that need to write files are reported as not run.
+- **Codex never sees your secrets.** Codex runs in a temporary snapshot, never in the project:
+  - `code/` holds the reviewed files: tracked and untracked files, with no ignored files, no `.git`, and no `.env`, `.env.*` or `*.env` files (`.env.example` included).
+  - `review/changes.diff` holds the change for a code review, without env files. `review/context/` holds the `--context` files.
+
+  Codex's own sandbox enforces the rest. Its commands run under a permissions profile that denies reading any `.env`, `.env.*` or `*.env` file anywhere on disk, plus the project's checkout, its git data and its other worktrees. They also inherit only a core set of environment variables (`PATH`, `HOME` and the like), so tokens in your shell don't reach them. Tested with codex-cli 0.173.0 on planted files:
+  - `cat`, `grep -r`, Python, and a symlink to an `.env` file all fail with "Operation not permitted".
+  - So do the real project folder and a sibling worktree.
+  - A real review found nothing from the planted files in its inputs, its session log or the review.
+
+  What the profile can't catch: a hard link to an `.env` file under another name, made before the review (Codex can't create one). Codex's image viewer couldn't be tested against the profile, but it only opens images.
+- **The secret tripwire.** The script reads the values in the project's `.env` files itself and never prints them. It skips `.env.example` and similar templates, values that ship to the browser anyway (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `REACT_APP_`, `NUXT_PUBLIC_`), and values shorter than 8 characters.
+  - If any value appears in the snapshot, for example a key pasted into the code, nothing is sent to Codex.
+  - If one appears in Codex's output, the session log and the message are deleted, and no review is written.
+
+  Either way the script exits 4 with the names of the keys, and you should rotate them.
 - **You see the raw findings.** Codex's final message is saved verbatim with a header: scope, date, Codex version and model. Claude must quote the findings, respond to each one, and send any rejected P0/P1 to you.
 - **It flags self-review.** If the change under review edits the reviewer's own script or prompts, or they have uncommitted edits, the review ran with those edited versions. The script can't prevent that from inside the change, so it puts a "Not fully independent" warning at the top of the review, and such a review can't meet the independent review gate. You review those files yourself.
-- **Reviews are pinned and kept.** When reviewing up to a specific commit, Codex reads files as they are at that commit. The review is published to `--out` in a single step that fails if anything already exists there, so it never overwrites a saved review or writes through a symlink.
+- **Reviews are pinned and kept.** When reviewing up to a specific commit, the snapshot holds the files as they are at that commit. The review is published to `--out` in a single step that fails if anything already exists there, so it never overwrites a saved review or writes through a symlink.
 - **The verdict is strict.** It must be the last line of Codex's message, as plain text. Anything else, including a bold or quoted verdict, counts as `INCOMPLETE`, so a review that stops early can't pass as a `PASS`.
 - **Two rounds at most** per review, plus a third round only to check a P0 or P1 fix that round 2 found incomplete. New, unrelated findings don't extend the review. After that, remaining disagreements go to you.
 
@@ -35,5 +51,13 @@ Each review uses your Codex plan's quota and sends the code Codex reads to OpenA
 
 ## Limits
 - `codex exec review` (Codex's built-in review command) isn't used, because it can't combine custom instructions with `--commit` or `--base`. The kit's prompt is needed so Codex checks acceptance criteria and uses the review protocol.
-- Codex also reads the project's `AGENTS.md`. If that file gives Codex a different job (say, "write your review to `collab/`"), the prompt overrides it for the output, but adapt the templates for anything bigger.
+- The prompt has Codex read the project's `AGENTS.md`, `CLAUDE.md` and the review protocol from the snapshot. If those give Codex a different job (say, "write your review to `collab/`"), the prompt overrides it for the output, but adapt the templates for anything bigger.
+- The snapshot has no git history, so Codex can't run `git log` or `git blame`. A review that needs older context should pass it with `--context`.
+- Don't pass `--sandbox` or set `sandbox_mode` when changing `review.sh`: either one makes Codex ignore the permissions profile. Codex calls profiles a beta feature, so check the protections again after upgrading Codex (`codex sandbox` with the same `-c` settings runs a command under the profile).
 - The Codex CLI changes quickly. If a flag stops working, check `codex exec --help` and `codex features list` and update `review.sh`. A new Codex feature that adds tools may need its own `--disable`.
+
+## Trusting the reviewer you install
+A branch that installs or upgrades `codex-review` is reviewed by the reviewer it brings, so its own review can't be fully independent (the script warns about this). To start from a known reviewer:
+1. Install or upgrade the add-on as its own commit, with no other changes and no edits to the kit's files.
+2. Check the files match the kit's copy at the version `MINIONS.md` records, e.g. with `cmp`, and confirm that commit as the trusted reviewer.
+3. Later reviews use that commit or a later one as their base. A change to `.claude/codex-review/` itself gets a human review.
