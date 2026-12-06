@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 — 2026-12-06
+**Fixed**
+- **`.claude/settings.json` now blocks `.env` files in subfolders too**, e.g. `server/supabase/.env`. The rules were `Read(./.env)` and so on, which only covered the project root. They're now `Read(**/.env)` etc., with the same list of file names, so `.env.example` can still be read. A broader `Read(**/.env.*)` was tried and dropped: it also blocks `.env.example`, and an allow rule can't override a deny. Tested headlessly on a project with root and nested `.env`, `.env.local`, `.env.production` and `.env.example`. Found in a throwaway install of Expedition, whose secrets are in `server/supabase/.env`.
+- Already installed projects: `--upgrade` replaces an untouched `settings.json`. One you edited, or one with add-on settings merged in, is listed under "Needs you": put `**/` in front of each `.env` rule by hand.
+
 ## 0.8.0 — 2026-12-04
 **Added**
 - **`migration` add-on** (`./install.sh <project> --add migration database-engineer`). A process for migrations that could hurt production: schema changes on live data, backfills, and moves to another database provider. Motivated by planned Supabase → Neon moves for Card Tracker, Study Buddy, Expedition and AAF community. A read-only inventory of those four found the risk was outside the database: Supabase Auth with row-level security tied to `auth.uid()`, Edge Functions called by a second app, storage, `pg_cron` + `pg_net`, a Stripe webhook, and App Store clients.

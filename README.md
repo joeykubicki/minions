@@ -38,7 +38,7 @@ your-project/
 ├── AGENTS.md                 # shared rules + project commands (Claude and Codex both read this)
 ├── CLAUDE.md                 # imports AGENTS.md and docs/ai/LEAD.md, plus your Claude-only notes
 ├── .claude/
-│   ├── settings.json         # blocks reading .env secrets (not .env.example), asks before git push
+│   ├── settings.json         # blocks reading .env secrets in any folder (not .env.example), asks before git push
 │   ├── agents/               # 6 core subagents
 │   │   ├── code-reviewer.md      fresh-context review after changes
 │   │   ├── qa-engineer.md        independent tests (edits test files only)
