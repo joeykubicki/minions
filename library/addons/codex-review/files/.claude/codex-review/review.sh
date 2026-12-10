@@ -9,16 +9,18 @@
 # Options (paths are relative to the project root):
 #   --context <path>   a file the reviewer should also read, such as the task record (repeatable)
 #   --out <path>       where to write the review (default: .claude/codex-review/runs/<run>/review.md)
-#   --effort <level>   reasoning effort: medium, high (default) or xhigh. The kit never uses low.
+#   --verify <review>  a re-review of fixes: check the fixes for that earlier review's findings (code only)
+#   --effort <level>   reasoning effort: medium, high or xhigh. Default: high, or medium with --verify.
+#                      The kit never uses low.
 #   --print-prompt     print the prompt for a reviewer working in the repo itself, and stop (no Codex needed)
 #
 # Environment: CODEX_REVIEW_MODEL picks the model (default: Codex's default); CODEX_REVIEW_EFFORT the
-# reasoning effort when --effort isn't given (default: high).
+# reasoning effort when --effort isn't given.
 #
 # Rounds: a code review of the working tree saves what it reviewed as a local git ref,
 # refs/codex-review/<run>, without touching the index, HEAD or any branch. The script prints the next
-# round's command, `code <that ref>`, which reviews only what changed since: the fixes, committed or
-# not. Refs older than 30 days are deleted by prune.
+# round's command, `code <that ref> --verify <this review>`, which checks only what changed since (the
+# fixes, committed or not) against this review's findings. Refs older than 30 days are deleted by prune.
 #
 # Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed, not signed in,
 # or its config isn't safe to run, 4 secret tripwire (a value from a .env file was found where Codex
@@ -87,12 +89,13 @@ case "$kind" in
   *) usage ;;
 esac
 
-positional=(); context=(); out=""; print_only=0; want_effort="${CODEX_REVIEW_EFFORT:-high}"
+positional=(); context=(); out=""; print_only=0; want_effort=""; verify=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --context) [ $# -ge 2 ] || die "--context needs a path"; context+=("$2"); shift 2 ;;
     --out) [ $# -ge 2 ] || die "--out needs a path"; out="$2"; shift 2 ;;
     --effort) [ $# -ge 2 ] || die "--effort needs a level"; want_effort="$2"; shift 2 ;;
+    --verify) [ $# -ge 2 ] || die "--verify needs the earlier review's path"; verify="$2"; shift 2 ;;
     --print-prompt) print_only=1; shift ;;
     -h|--help) usage ;;
     -*) die "unknown option: $1" ;;
@@ -100,6 +103,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -z "$want_effort" ]; then
+  if [ -n "${CODEX_REVIEW_EFFORT:-}" ]; then want_effort="$CODEX_REVIEW_EFFORT"
+  elif [ -n "$verify" ]; then want_effort=medium
+  else want_effort=high
+  fi
+fi
 case "$want_effort" in
   medium|high|xhigh) ;;
   *) die "effort must be medium, high or xhigh (the kit never uses low): $want_effort" ;;
@@ -166,6 +175,17 @@ else
   fi
 fi
 
+prompt_file="$kind-review.md"; previous=""; repo_previous=""
+if [ -n "$verify" ]; then
+  [ "$kind" = code ] || die "--verify is for code reviews only"
+  check_path "$verify" "the earlier review"
+  [ -f "$verify" ] || die "the earlier review is not a file: $verify"
+  prompt_file="verify-review.md"
+  previous="\`review/context/$verify\`"
+  repo_previous="\`$verify\` (read it from disk)"
+  label="$label, checking the fixes for \`$verify\`"
+fi
+
 ctx=""; repo_ctx=""; ctx_list=""
 for c in ${context[@]+"${context[@]}"}; do
   check_path "$c" "the context file"
@@ -178,21 +198,22 @@ done
 layout="You are working in a snapshot of the project, not the project itself. \`code/\` holds the project's files, without git history and without ignored files. Env files (\`.env\` and the like) were removed on purpose and can't be read anywhere: don't look for them, and don't report their absence as a finding. When the project's instructions name a path such as \`AGENTS.md\`, look for it under \`code/\`."
 repo_layout="You are working in the project's repository."
 
-render() { # render <layout> <scope> <context>
+render() { # render <layout> <scope> <context> <previous review>
   local p="" line used=0
   while IFS= read -r line || [ -n "$line" ]; do
     if [ "$line" = "{{CONTEXT}}" ]; then p="$p$3"; continue; fi
     if [ "$line" = "{{LAYOUT}}" ]; then p="$p$1"$'\n'; used=1; continue; fi
     line="${line//"{{SCOPE}}"/$2}"
+    line="${line//"{{PREVIOUS}}"/$4}"
     p="$p$line"$'\n'
-  done < "$HERE/$kind-review.md"
+  done < "$HERE/$prompt_file"
   # A prompt customized before {{LAYOUT}} existed still gets it, first.
   [ "$used" -eq 1 ] || p="$1"$'\n\n'"$p"
   printf '%s' "$p"
 }
 
-if [ "$print_only" -eq 1 ]; then render "$repo_layout" "$repo_scope" "$repo_ctx"; exit 0; fi
-prompt="$(render "$layout" "$scope" "$ctx")"
+if [ "$print_only" -eq 1 ]; then render "$repo_layout" "$repo_scope" "$repo_ctx" "$repo_previous"; exit 0; fi
+prompt="$(render "$layout" "$scope" "$ctx" "$previous")"
 
 if [ -n "$out" ] && { [ -e "$out" ] || [ -L "$out" ]; }; then
   die "won't overwrite $out: choose a new --out path (e.g. the next round's file)"
@@ -245,9 +266,11 @@ find "$snap/code" \( -name .env -o -name '.env.*' -o -name '*.env' \) -exec rm -
 
 if [ "$kind" = code ]; then
   diff_file="$snap/review/changes.diff"
-  git diff --no-color --no-ext-diff "$base" "${target:-$snapshot}" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
+  # The earlier review is context, not part of the change, even when it was saved inside the project.
+  git diff --no-color --no-ext-diff "$base" "${target:-$snapshot}" -- . "${ENV_PATHSPEC[@]}" \
+    ${verify:+":(exclude,literal)$verify"} >"$diff_file"
 fi
-for c in ${context[@]+"${context[@]}"}; do
+for c in ${context[@]+"${context[@]}"} ${verify:+"$verify"}; do
   mkdir -p "$snap/review/context/$(dirname "$c")"
   if [ -n "$target" ] && git cat-file -e "$target:$c" 2>/dev/null; then
     git show "$target:$c" >"$snap/review/context/$c"
@@ -329,7 +352,7 @@ log="$run/session.log"
 [ -z "$out" ] || mkdir -p "$(dirname "$out")"
 msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
 
-echo "Running a Codex $kind review of $label at $want_effort effort (read-only, on a snapshot). This usually takes 1-10 minutes." >&2
+echo "Running a Codex ${verify:+re-review of fixes, }$kind review of $label at $want_effort effort (read-only, on a snapshot). This usually takes 1-10 minutes." >&2
 # Codex's commands run under the profile above. It doesn't cover tools outside Codex, so also shut
 # out every tool that isn't built in: no user config (its MCP servers, plugins, hooks and rules),
 # and no account apps, plugins, browser or computer use. Verified with codex-cli 0.173.0 (see the
@@ -379,12 +402,13 @@ if [ "$kind" = code ]; then
   else
     next="$target"
   fi
+  next="bash .claude/codex-review/review.sh code $next --verify ${out:-${report#"$ROOT/"}}"
 fi
 
 model="$(sed -n 's/^model: //p' "$log" | head -1)"
 effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
 {
-  echo "# Codex $kind review"
+  echo "# Codex $kind review${verify:+ (re-review of fixes)}"
   echo
   [ -z "$self_review" ] || echo "- **Not fully independent:** $self_review, so this review ran with those edited versions. It can't meet an independent review gate: a human must review those files."
   echo "- Scope: $label"
@@ -392,7 +416,7 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
   echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}${effort:+ ($effort effort)}, read-only on a snapshot, no env files, no integrations"
   echo "- Full session log (local only, deleted after $LOG_DAYS days): \`$log\`"
-  [ -z "$next" ] || echo "- Next round, on the fixes only: \`bash .claude/codex-review/review.sh code $next\`${snapshot:+ (a local ref holding the working tree this round saw, commit \`$snapshot\`)}"
+  [ -z "$next" ] || echo "- Next round, a re-review of the fixes: \`$next\`${snapshot:+ (the ref holds the working tree this round saw, commit \`$snapshot\`)}"
   echo
   echo "Codex's final message, verbatim:"
   echo
@@ -421,6 +445,6 @@ case "$last" in
   *) verdict="" ;;
 esac
 echo "Review written to $out"
-[ -z "$next" ] || echo "Next round, on the fixes only: bash .claude/codex-review/review.sh code $next"
+[ -z "$next" ] || echo "Next round, a re-review of the fixes: $next"
 [ -z "$self_review" ] || echo "WARNING: not fully independent: $self_review. This review can't meet the independent review gate; a human must review those files."
 echo "${verdict:-Verdict: none on the last line (treat the review as INCOMPLETE)}"

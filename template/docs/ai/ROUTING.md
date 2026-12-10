@@ -20,14 +20,16 @@ A review by another model or a human. Claude's own subagents never count, howeve
 
 Until the findings actually arrive, the review is **pending**.
 
+For Tier 3 work built in slices, run the independent code review on each slice when it's committed, not on the whole feature at the end. Small slices can be grouped. A smaller diff gets fewer findings and smaller fixes, and its re-review is more likely to end the loop.
+
 ## Effort
 Effort is how hard the model thinks. More isn't better: on a small fix, high effort tends to over-engineer.
 
 | Tier | Claude subagents | Codex review |
 | --- | --- | --- |
-| 0–1 | Their defaults | `high` |
-| 2 | Their defaults: medium to build, test and write; high to plan, review and diagnose | `high` |
-| 3 | `high` for all of them: pass `effort: high` to any agent whose default is medium | Round 1 `xhigh` (needs approval), later rounds `high` |
+| 0–1 | Their defaults | Round 1 `high`, re-reviews of fixes `medium` |
+| 2 | Their defaults: medium to build, test and write; high to plan, review and diagnose | Round 1 `high`, re-reviews of fixes `medium` |
+| 3 | `high` for all of them: pass `effort: high` to any agent whose default is medium | Round 1 `xhigh` (needs approval), re-reviews of fixes `high` |
 
 - Each agent's `effort:` frontmatter is its default. Pass `effort` to the Agent tool only to follow this table.
 - **Never use low.** Medium or high covers nearly all work.

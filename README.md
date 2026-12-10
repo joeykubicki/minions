@@ -75,7 +75,7 @@ Work is sorted into tiers by **consequence**, not size (`docs/ai/ROUTING.md`):
 Most day-to-day work should be Tier 0–1. The heavier process exists for when a mistake would be expensive.
 
 ## Codex as the independent reviewer (optional)
-If you have Codex, the `codex-review` add-on lets Claude run the independent review itself instead of you copying prompts between tools. `/codex-review` runs Codex in a read-only sandbox with a fixed prompt, so Claude can't steer the reviewer. You see Codex's findings verbatim, and Claude has to respond to each one. Without the add-on, the kit uses the manual handoff in `docs/ai/CODEX_HANDOFF.md`. See [its README](library/addons/codex-review/README.md).
+If you have Codex, the `codex-review` add-on lets Claude run the independent review itself instead of you copying prompts between tools. `/codex-review` runs Codex in a read-only sandbox with a fixed prompt, so Claude can't steer the reviewer. You see Codex's findings verbatim, and Claude has to respond to each one. Later rounds check the fixes against the earlier findings instead of reviewing afresh, so the loop ends. Without the add-on, the kit uses the manual handoff in `docs/ai/CODEX_HANDOFF.md`. See [its README](library/addons/codex-review/README.md).
 
 ## Effort levels (optional)
 Each agent has a default effort: high for reviews, planning and diagnosis, medium for building, tests, docs and research. `docs/ai/ROUTING.md` says when to raise it. Low is never used, and `xhigh` or `max` needs your approval. The `effort-guard` add-on shows every subagent's and Codex review's effort in your terminal, and turns the approval rule into a permission prompt. See [its README](library/addons/effort-guard/README.md).

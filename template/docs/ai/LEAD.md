@@ -20,8 +20,9 @@ The kit may have been added to a project that already had its own rules for revi
 - If a required review hasn't actually happened, mark it **pending**. Never imply a reviewer ran when it didn't.
 
 ## Responding to review findings
-- **Fix with the smallest change that works.** A P2 is a decision, not an order: fix it, defer it with a note, or accept it. If a fix needs a schema change, migration, new API or new dependency, the human decides first.
-- **A finding about your own fix means the fix was wrong.** Don't patch on top of it. Go back to the original finding and redo the fix more simply, or revert it and take both findings to the human.
+- **A P2 is a decision, not an order:** fix it, defer it with a note, or accept it. Record each decision in the task record, because a re-review treats them as final. If a fix needs a schema change, migration, new API or new dependency, the human decides first.
+- **Fix the rule, not the scenario.** A finding describes one path. Before fixing it: name the rule that broke, find every path that can break it (other callers, sibling flows, concurrent requests, retries, error paths), enforce it in one place if you can, and test the rule. Use the smallest change that does that.
+- **A finding about your own fix means the fix was wrong.** Don't patch on top of it. Go back to the original finding and redo the fix at the level of the rule, or revert it and take both findings to the human.
 - **Two failed attempts at the same fix: stop.** Write down what you know, then use `debugger` or ask the human. Don't try a third variation.
 - Effort for subagents and Codex follows `docs/ai/ROUTING.md` ("Effort"). `xhigh` and `max` always need the human's approval.
 

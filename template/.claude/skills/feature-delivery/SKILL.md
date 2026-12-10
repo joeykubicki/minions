@@ -22,6 +22,7 @@ Classify the risk tier with `docs/ai/ROUTING.md` first. If it's actually Tier 0â
 ## 3. Implement
 - Implement in the main session by default. Delegate only disjoint pieces, never overlapping files in parallel.
 - Keep changes inside the agreed scope. If scope needs to grow, stop and ask.
+- **Tier 3 in slices:** commit each slice and run its independent code review then. The next slice can start while it runs, but fix its findings before building on the code they're about. See `docs/ai/ROUTING.md` ("Independent review").
 
 ## 4. Verify
 - Run the project's real checks (see `AGENTS.md`). Delegate test-writing to `qa-engineer` for independent coverage of the acceptance criteria.

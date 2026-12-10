@@ -57,7 +57,8 @@ def codex_effort(command):
     m = re.search(r"codex-review/review\.sh\s+(code|design)\b", command)
     if not m:
         return None
-    kind = m.group(1)
+    verify = re.search(r"--verify\b", command) is not None
+    kind = "re-review of fixes" if verify else f"{m.group(1)} review"
     flag = re.search(r"--effort[= ]+['\"]?([A-Za-z]+)", command)
     env = re.search(r"\bCODEX_REVIEW_EFFORT=['\"]?([A-Za-z]+)", command)
     if flag:
@@ -66,7 +67,7 @@ def codex_effort(command):
         return kind, env.group(1), "CODEX_REVIEW_EFFORT"
     if os.environ.get("CODEX_REVIEW_EFFORT"):
         return kind, os.environ["CODEX_REVIEW_EFFORT"], "CODEX_REVIEW_EFFORT"
-    return kind, "high", "default"
+    return kind, "medium" if verify else "high", "default"
 
 
 def respond(message, level, what):
@@ -100,7 +101,7 @@ def main():
         found = codex_effort(str(tool_input.get("command", "")))
         if found:
             kind, level, source = found
-            respond(f"⚙ Effort: Codex {kind} review → {level} ({source})", level.lower(), f"Codex {kind} review")
+            respond(f"⚙ Effort: Codex {kind} → {level} ({source})", level.lower(), f"Codex {kind}")
 
 
 if __name__ == "__main__":

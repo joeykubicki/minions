@@ -14,7 +14,7 @@ You may run read-only commands. If a check would write files (builds, caches, te
 
 Output:
 1. Scope reviewed (exact revisions) and the commands you ran, with results.
-2. Findings, most severe first. Each one: ID, severity, `path:line`, failure scenario, fix, confidence.
+2. Findings, most severe first, one per broken rule. Each one: ID, severity, the rule it breaks, `path:line` for every path that breaks it, failure scenario, fix, confidence.
 3. What you could not check.
 4. End with one of these four lines, as plain text with no formatting and nothing else on the line:
 

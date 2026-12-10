@@ -14,9 +14,21 @@ Missing states and edge cases, unclear contracts, security and data-lifecycle ga
 ## Code review: look for
 Defects **introduced or exposed** by this change. Trace execution paths, compare against acceptance criteria, check error paths, and check whether tests would actually fail if the change were wrong. List pre-existing issues and optional improvements separately, briefly.
 
+Write **one finding per broken rule, not one per scenario.** Name the rule that should always hold ("a member who has ever submitted can't be removed"), then list every path you found that breaks it: other callers and entry points, sibling flows, concurrent requests, retries, error paths. A fix aimed at one scenario leaves the others for the next round.
+
+## Re-review of fixes
+A re-review checks the fixes for an earlier review's findings. It isn't a fresh review.
+- **Decisions are final.** Read each earlier finding's decision in the task record. Don't raise a finding again if the human deferred or accepted it, or the lead rejected it. If you think a decision is wrong, say so in one line under "Disagreements", and the human decides.
+- **Check the rule, not the scenario.** For each fixed finding, check that its rule now holds on every path that can break it, not only the one reported. Report every remaining gap now, not one per round.
+- Check that the fixes didn't break anything else.
+- Outside the fixes, report only P0 and P1.
+- Give each earlier finding a status: **RESOLVED**, **NOT RESOLVED**, **REGRESSED** (the fix broke something), or **DECIDED** (not re-checked).
+- **PASS** means every fixed finding is RESOLVED, and the fixes caused no new P0–P2.
+
 ## Finding format
 ```
 [ID] P1 — Short title
+Rule broken: what should always hold, and every path found that breaks it
 Location: path/to/file.ts:42
 Evidence / failure scenario: what input or state leads to what wrong outcome
 Impact: who or what is affected

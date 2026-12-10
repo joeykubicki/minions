@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 — 2026-12-10
+Fix the rule, not the scenario, and re-reviews that check fixes. From a study of aaf-portal's 20 Codex reviews. About 27 of 37 later-round findings were the same rule broken on another path: Claude fixed the exact scenario Codex described, and the next round found the next path. In TASK-001, five findings came back 3–4 rounds in a row (account linking went F4 → R2-01 → R3-02 → R4 F2), and the fix commit was 1,207 lines. About 3 raised a finding the human had deferred. Only 2 of the 20 runs ended in a pass. Claude's own reviewers aren't the gap: in TASK-001 they ran first and passed, and Codex round 1 still found two real P1s, so round 1 stays at `high`.
+
+**Changed (core)**
+- **`REVIEW_PROTOCOL.md`:** one finding per broken rule, listing every path that breaks it, with a new `Rule broken` field. A new "Re-review of fixes" section: recorded decisions are final, each fixed finding is checked on every path, only P0/P1 outside the fixes, and a status for each earlier finding (RESOLVED, NOT RESOLVED, REGRESSED, DECIDED).
+- **`LEAD.md` → "Responding to review findings":** fix the rule, not the scenario. Name the rule, find every path that can break it, enforce it in one place, and test the rule. Record every decision in the task record, because re-reviews treat them as final. A fix of a fix is redone at the level of the rule.
+- **`code-reviewer`** uses the rule-level format and follows "Re-review of fixes" when asked to re-review.
+- **`ROUTING.md`:** Tier 3 work built in slices gets its independent code review per slice, not once at the end (TASK-001 was 12,000 lines in one review). `/feature-delivery` says the same. Codex effort: re-reviews of fixes run at `medium`, or `high` for Tier 3.
+
+**Changed (`codex-review`)**
+- **`--verify <earlier review>`:** a re-review of the fixes with a new fixed prompt, `verify-review.md`. It defaults to `medium` effort. The earlier review goes to Codex as context and is left out of the diff. The "Next round" command now includes `--verify`.
+- The round-1 prompt asks for one finding per broken rule, with every path that breaks it.
+- `/codex-review`: decisions are recorded before the re-review, and later rounds always use `--verify`.
+
+**Changed (`effort-guard`)**
+- Shows `Codex re-review of fixes → medium` for `--verify` runs.
+
 ## 0.10.0 — 2026-12-10
 Effort levels, and Codex review loops that end. From aaf-portal, TASK-001: a Codex review ran four rounds. Rounds 2–4 each reviewed `668d3b8` to the working tree, so every round re-reviewed all the uncommitted fixes so far and found new P2s. Claude accepted and fixed every one of them, some with new triggers, columns and RPCs. The user also saw Opus over-engineer small fixes at high effort.
 
