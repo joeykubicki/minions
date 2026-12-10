@@ -3,6 +3,7 @@ name: debugger
 description: Investigate errors, failing or flaky tests, and unexpected behavior when the root cause is not obvious. Use to keep a noisy investigation out of the main context. Diagnoses only; does not fix.
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: high
 color: orange
 ---
 

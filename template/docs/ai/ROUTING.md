@@ -20,6 +20,20 @@ A review by another model or a human. Claude's own subagents never count, howeve
 
 Until the findings actually arrive, the review is **pending**.
 
+## Effort
+Effort is how hard the model thinks. More isn't better: on a small fix, high effort tends to over-engineer.
+
+| Tier | Claude subagents | Codex review |
+| --- | --- | --- |
+| 0–1 | Their defaults | `high` |
+| 2 | Their defaults: medium to build, test and write; high to plan, review and diagnose | `high` |
+| 3 | `high` for all of them: pass `effort: high` to any agent whose default is medium | Round 1 `xhigh` (needs approval), later rounds `high` |
+
+- Each agent's `effort:` frontmatter is its default. Pass `effort` to the Agent tool only to follow this table.
+- **Never use low.** Medium or high covers nearly all work.
+- **`xhigh` and `max` need the human's approval every time**, for a subagent and for Codex. Ask, give the reason, and wait. If they say no, use `high`. The `effort-guard` add-on, if installed, enforces this with a permission prompt and shows every effort level in the terminal.
+- The lead session's own effort is the human's choice (`/effort`), and Claude can't change it. If a task looks like it needs more, say so.
+
 ## This project
 <!-- Rules that change the tiers above for this project, e.g. "plan approval for anything beyond a small fix" or "auth, RLS and migrations are always Tier 3". The project's rules win over the kit's. Log the change in docs/ai/MINIONS.md. -->
 - none yet

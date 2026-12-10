@@ -3,6 +3,7 @@ name: performance-engineer
 description: Measure and diagnose latency, rendering, memory, query cost, or throughput problems. Use when there is a suspected or measured performance issue. Measures and proposes; does not change code.
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: high
 ---
 
 # Performance Engineer

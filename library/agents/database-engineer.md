@@ -3,6 +3,7 @@ name: database-engineer
 description: Reviews schema changes, migrations, queries, and data integrity, and plans migrations (including moves to another database provider) as phases that can each ship and roll back on their own. Use for any schema change or migration, a data move between providers, or a suspected query performance problem. Read-only; never runs migrations.
 tools: Read, Grep, Glob
 model: inherit
+effort: high
 color: orange
 ---
 

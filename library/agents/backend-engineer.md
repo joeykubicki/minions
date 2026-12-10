@@ -3,6 +3,7 @@ name: backend-engineer
 description: Implement a delegated, well-scoped backend slice (API endpoint, service, job, integration) in parallel with other work. Use only when the lead is splitting disjoint work; otherwise the lead implements directly.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
+effort: medium
 ---
 
 # Backend Engineer

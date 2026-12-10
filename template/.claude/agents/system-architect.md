@@ -3,6 +3,7 @@ name: system-architect
 description: Design the approach for cross-module features, new services or integrations, data model changes, or major refactors before implementation starts. Use for Tier 2+ work that crosses module boundaries. Read-only; returns a plan.
 tools: Read, Grep, Glob
 model: inherit
+effort: high
 color: blue
 ---
 

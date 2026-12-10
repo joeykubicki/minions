@@ -3,6 +3,7 @@ name: code-reviewer
 description: Fresh-context review of a diff for correctness bugs, regressions, and weak tests. Use after completing any Tier 1+ change and before reporting it done, or when the user asks for a review. Read-only.
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: high
 color: red
 ---
 

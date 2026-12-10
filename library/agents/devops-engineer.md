@@ -3,6 +3,7 @@ name: devops-engineer
 description: Review CI, build, deployment config, environments, observability, and release/rollback readiness. Use when changing CI or deploy config or preparing a release. Read-only; never deploys.
 tools: Read, Grep, Glob
 model: inherit
+effort: high
 ---
 
 # DevOps Engineer

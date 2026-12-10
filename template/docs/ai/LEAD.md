@@ -19,6 +19,12 @@ The kit may have been added to a project that already had its own rules for revi
 - Your own subagent reviewing your own work is a useful check, but it is not *independent* (same model, same blind spots). Where a tier requires it, a second-opinion review from another tool or model, or a human, is the independent gate. `docs/ai/ROUTING.md` says which tiers need one and how to get it.
 - If a required review hasn't actually happened, mark it **pending**. Never imply a reviewer ran when it didn't.
 
+## Responding to review findings
+- **Fix with the smallest change that works.** A P2 is a decision, not an order: fix it, defer it with a note, or accept it. If a fix needs a schema change, migration, new API or new dependency, the human decides first.
+- **A finding about your own fix means the fix was wrong.** Don't patch on top of it. Go back to the original finding and redo the fix more simply, or revert it and take both findings to the human.
+- **Two failed attempts at the same fix: stop.** Write down what you know, then use `debugger` or ask the human. Don't try a third variation.
+- Effort for subagents and Codex follows `docs/ai/ROUTING.md` ("Effort"). `xhigh` and `max` always need the human's approval.
+
 ## Tailoring the kit to this project
 This project's agents, skills, and `docs/ai/` files (this one included) come from the **minions** kit. They're this project's copies, and you may adapt them, with these rules:
 - **Propose, don't just edit.** Change a kit file only when something specific about this project calls for it, such as its stack, domain, compliance needs, or a failure mode you've actually seen. Tell the human the reason and show the change, and edit only after they approve.

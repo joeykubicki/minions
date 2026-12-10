@@ -3,6 +3,7 @@ name: research-engineer
 description: Answer technical questions that need docs or web research, such as library/API behavior, version differences, choosing between libraries, or feasibility spikes. Use to keep web research out of the main context. Read-only.
 tools: Read, Grep, Glob, WebSearch, WebFetch
 model: inherit
+effort: medium
 color: cyan
 ---
 

@@ -70,6 +70,7 @@ name: kebab-case-name
 description: <What it does>. Use when <trigger>. <Read-only | May edit X only>.
 tools: <minimal allowlist>
 model: inherit
+effort: <high for review, planning, diagnosis | medium for building, tests, docs, research>
 color: <optional: red|blue|green|yellow|purple|orange|pink|cyan>
 ---
 # Title

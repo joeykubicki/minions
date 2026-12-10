@@ -3,6 +3,7 @@ name: product-manager
 description: Turn a vague feature idea into scope, non-goals, and testable acceptance criteria, and break large work into ordered milestones. Use for large or ambiguous initiatives. It cannot talk to the human, so the lead relays questions. Read-only.
 tools: Read, Grep, Glob
 model: inherit
+effort: medium
 ---
 
 # Product Manager

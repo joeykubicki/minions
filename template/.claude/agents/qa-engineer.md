@@ -3,6 +3,7 @@ name: qa-engineer
 description: Write regression and acceptance tests for a change and run them, independently of whoever implemented it. Use for Tier 2+ features, or for bug fixes that need a regression test. May edit test files only.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
+effort: medium
 color: green
 ---
 

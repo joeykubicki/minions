@@ -9,10 +9,16 @@
 # Options (paths are relative to the project root):
 #   --context <path>   a file the reviewer should also read, such as the task record (repeatable)
 #   --out <path>       where to write the review (default: .claude/codex-review/runs/<run>/review.md)
+#   --effort <level>   reasoning effort: medium, high (default) or xhigh. The kit never uses low.
 #   --print-prompt     print the prompt for a reviewer working in the repo itself, and stop (no Codex needed)
 #
 # Environment: CODEX_REVIEW_MODEL picks the model (default: Codex's default); CODEX_REVIEW_EFFORT the
-# reasoning effort (default: high).
+# reasoning effort when --effort isn't given (default: high).
+#
+# Rounds: a code review of the working tree saves what it reviewed as a local git ref,
+# refs/codex-review/<run>, without touching the index, HEAD or any branch. The script prints the next
+# round's command, `code <that ref>`, which reviews only what changed since: the fixes, committed or
+# not. Refs older than 30 days are deleted by prune.
 #
 # Exit codes: 0 review written, 1 Codex failed, 2 usage error, 3 Codex not installed, not signed in,
 # or its config isn't safe to run, 4 secret tripwire (a value from a .env file was found where Codex
@@ -34,14 +40,25 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$HERE/../.." && pwd -P)"
 RUNS="$ROOT/.claude/codex-review/runs"
 LOG_DAYS=14
+REFS=refs/codex-review
+REF_DAYS=30
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
 die() { echo "review.sh: $*" >&2; exit 2; }
 
-# Delete session logs older than LOG_DAYS days. Saved reviews are kept. Never fails.
+# Delete session logs older than LOG_DAYS days, and snapshot refs older than REF_DAYS days. Saved
+# reviews are kept. Never fails.
 prune() {
-  [ -d "$RUNS" ] || return 0
-  find "$RUNS" -type f -name session.log -mtime +"$LOG_DAYS" -exec rm -f {} + 2>/dev/null || true
+  if [ -d "$RUNS" ]; then
+    find "$RUNS" -type f -name session.log -mtime +"$LOG_DAYS" -exec rm -f {} + 2>/dev/null || true
+  fi
+  local cutoff t r
+  cutoff=$(( $(date +%s) - REF_DAYS * 86400 ))
+  git -C "$ROOT" for-each-ref --format='%(committerdate:unix) %(refname)' "$REFS/" 2>/dev/null |
+    while read -r t r; do
+      if [ "$t" -lt "$cutoff" ]; then git -C "$ROOT" update-ref -d "$r" 2>/dev/null || true; fi
+    done
+  return 0
 }
 
 check() {
@@ -70,11 +87,12 @@ case "$kind" in
   *) usage ;;
 esac
 
-positional=(); context=(); out=""; print_only=0
+positional=(); context=(); out=""; print_only=0; want_effort="${CODEX_REVIEW_EFFORT:-high}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --context) [ $# -ge 2 ] || die "--context needs a path"; context+=("$2"); shift 2 ;;
     --out) [ $# -ge 2 ] || die "--out needs a path"; out="$2"; shift 2 ;;
+    --effort) [ $# -ge 2 ] || die "--effort needs a level"; want_effort="$2"; shift 2 ;;
     --print-prompt) print_only=1; shift ;;
     -h|--help) usage ;;
     -*) die "unknown option: $1" ;;
@@ -82,8 +100,33 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+case "$want_effort" in
+  medium|high|xhigh) ;;
+  *) die "effort must be medium, high or xhigh (the kit never uses low): $want_effort" ;;
+esac
+
 cd "$ROOT"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not a git repository: $ROOT"
+
+# Record the working tree (tracked and untracked files, no ignored ones, no env files) as a commit,
+# using a temporary index: the real index, HEAD and branches are untouched. Prints the commit id.
+snapshot_commit() {
+  local idx tree parent=()
+  idx="$(mktemp "${TMPDIR:-/tmp}/codex-review-index.XXXXXX")"
+  rm -f -- "$idx"
+  if git rev-parse --verify --quiet HEAD >/dev/null; then
+    GIT_INDEX_FILE="$idx" git read-tree HEAD
+    parent=(-p HEAD)
+  fi
+  GIT_INDEX_FILE="$idx" git add -A -- . "${ENV_PATHSPEC[@]}"
+  GIT_INDEX_FILE="$idx" git rm -r -q --cached --ignore-unmatch -- \
+    ':(glob)**/.env' ':(glob)**/.env.*' ':(glob)**/*.env' >/dev/null
+  tree="$(GIT_INDEX_FILE="$idx" git write-tree)"
+  rm -f -- "$idx"
+  GIT_AUTHOR_NAME=codex-review GIT_AUTHOR_EMAIL=codex-review@localhost \
+  GIT_COMMITTER_NAME=codex-review GIT_COMMITTER_EMAIL=codex-review@localhost \
+    git commit-tree "$tree" ${parent[@]+"${parent[@]}"} -m "codex-review: snapshot of the working tree"
+}
 
 # A path the caller passes must stay inside the project and must not be an env file.
 check_path() {
@@ -189,31 +232,20 @@ trap cleanup EXIT
 case "$snap/" in "$ROOT/"*) die "the temporary folder is inside the project ($snap); set TMPDIR elsewhere" ;; esac
 mkdir -p "$snap/code" "$snap/review/context"
 
+# Without a target, the working tree is recorded as a commit first, so the files, the diff and the
+# next round's starting point all match exactly.
+snapshot=""
 if [ -n "$target" ]; then
   git archive --format=tar "$target" | tar -xf - -C "$snap/code"
 else
-  # Tracked and untracked files, no ignored ones; files deleted from the working tree are skipped.
-  list="$snap/review/.files"
-  : >"$list"
-  while IFS= read -r -d '' f; do
-    if { [ -f "$f" ] || [ -L "$f" ]; } && ! is_env_name "$f"; then printf '%s\0' "$f" >>"$list"; fi
-  done < <(git ls-files -z -co --exclude-standard --deduplicate)
-  [ ! -s "$list" ] || tar --no-recursion --null -T "$list" -cf - | tar -xf - -C "$snap/code"
-  rm -f -- "$list"
+  snapshot="$(snapshot_commit)"
+  git archive --format=tar "$snapshot" | tar -xf - -C "$snap/code"
 fi
 find "$snap/code" \( -name .env -o -name '.env.*' -o -name '*.env' \) -exec rm -rf {} + 2>/dev/null || true
 
 if [ "$kind" = code ]; then
   diff_file="$snap/review/changes.diff"
-  if [ -n "$target" ]; then
-    git diff --no-color --no-ext-diff "$base" "$target" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
-  else
-    git diff --no-color --no-ext-diff "$base" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
-    while IFS= read -r -d '' f; do
-      if [ ! -f "$f" ] || is_env_name "$f"; then continue; fi
-      git diff --no-color --no-ext-diff --no-index -- /dev/null "$f" >>"$diff_file" || true
-    done < <(git ls-files -z -o --exclude-standard)
-  fi
+  git diff --no-color --no-ext-diff "$base" "${target:-$snapshot}" -- . "${ENV_PATHSPEC[@]}" >"$diff_file"
 fi
 for c in ${context[@]+"${context[@]}"}; do
   mkdir -p "$snap/review/context/$(dirname "$c")"
@@ -297,7 +329,7 @@ log="$run/session.log"
 [ -z "$out" ] || mkdir -p "$(dirname "$out")"
 msg="$(mktemp "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
 
-echo "Running a Codex $kind review of $label (read-only, on a snapshot). This usually takes 1-10 minutes." >&2
+echo "Running a Codex $kind review of $label at $want_effort effort (read-only, on a snapshot). This usually takes 1-10 minutes." >&2
 # Codex's commands run under the profile above. It doesn't cover tools outside Codex, so also shut
 # out every tool that isn't built in: no user config (its MCP servers, plugins, hooks and rules),
 # and no account apps, plugins, browser or computer use. Verified with codex-cli 0.173.0 (see the
@@ -312,7 +344,7 @@ args=(exec -C "$snap" --skip-git-repo-check
   --disable apps --disable plugins --disable remote_plugin --disable computer_use
   --disable browser_use --disable browser_use_external --disable hooks
   --disable image_generation --disable skill_mcp_dependency_install
-  -c "model_reasoning_effort=\"${CODEX_REVIEW_EFFORT:-high}\""
+  -c "model_reasoning_effort=\"$want_effort\""
   --ephemeral --color never -o "$msg")
 [ -z "${CODEX_REVIEW_MODEL:-}" ] || args+=(-m "$CODEX_REVIEW_MODEL")
 
@@ -338,6 +370,17 @@ if [ "$status" -ne 0 ] || [ ! -s "$msg" ]; then
   exit 1
 fi
 
+# The next round starts where this one ended: the target, or the saved working-tree snapshot.
+next=""
+if [ "$kind" = code ]; then
+  if [ -n "$snapshot" ]; then
+    next="$REFS/$(basename "$run")"
+    git update-ref "$next" "$snapshot"
+  else
+    next="$target"
+  fi
+fi
+
 model="$(sed -n 's/^model: //p' "$log" | head -1)"
 effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
 {
@@ -349,6 +392,7 @@ effort="$(sed -n 's/^reasoning effort: //p' "$log" | head -1)"
   echo "- Date: $(date '+%Y-%m-%d %H:%M')"
   echo "- Reviewer: $(codex --version 2>/dev/null | head -1)${model:+, model $model}${effort:+ ($effort effort)}, read-only on a snapshot, no env files, no integrations"
   echo "- Full session log (local only, deleted after $LOG_DAYS days): \`$log\`"
+  [ -z "$next" ] || echo "- Next round, on the fixes only: \`bash .claude/codex-review/review.sh code $next\`${snapshot:+ (a local ref holding the working tree this round saw, commit \`$snapshot\`)}"
   echo
   echo "Codex's final message, verbatim:"
   echo
@@ -377,5 +421,6 @@ case "$last" in
   *) verdict="" ;;
 esac
 echo "Review written to $out"
+[ -z "$next" ] || echo "Next round, on the fixes only: bash .claude/codex-review/review.sh code $next"
 [ -z "$self_review" ] || echo "WARNING: not fully independent: $self_review. This review can't meet the independent review gate; a human must review those files."
 echo "${verdict:-Verdict: none on the last line (treat the review as INCOMPLETE)}"

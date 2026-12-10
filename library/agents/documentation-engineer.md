@@ -3,6 +3,7 @@ name: documentation-engineer
 description: Write or update developer docs, API references, onboarding guides, and docs/project/* after verifying claims against code. Use after a feature lands that changes documented behavior. Edits docs only.
 tools: Read, Grep, Glob, Edit, Write
 model: inherit
+effort: medium
 ---
 
 # Documentation Engineer

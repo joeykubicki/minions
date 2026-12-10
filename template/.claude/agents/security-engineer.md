@@ -3,6 +3,7 @@ name: security-engineer
 description: Security review of changes touching auth, permissions, secrets, user data, payments, file uploads, external input, or third-party integrations. Use for any Tier 3 change and whenever a ROUTING.md escalation trigger applies. Read-only.
 tools: Read, Grep, Glob
 model: inherit
+effort: high
 color: purple
 ---
 

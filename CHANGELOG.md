@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0 — 2026-12-10
+Effort levels, and Codex review loops that end. From aaf-portal, TASK-001: a Codex review ran four rounds. Rounds 2–4 each reviewed `668d3b8` to the working tree, so every round re-reviewed all the uncommitted fixes so far and found new P2s. Claude accepted and fixed every one of them, some with new triggers, columns and RPCs. The user also saw Opus over-engineer small fixes at high effort.
+
+**Added (core)**
+- **`effort:` on every agent.** `high` for review, planning and diagnosis (`code-reviewer`, `security-engineer`, `system-architect`, `debugger`, and the library's `ai-engineer`, `database-engineer`, `devops-engineer`, `performance-engineer`). `medium` for building, tests, docs and research (`qa-engineer`, `research-engineer`, and the library's `backend-engineer`, `frontend-engineer`, `documentation-engineer`, `product-designer`, `product-manager`). Each overrides the session's level for that agent.
+- **`ROUTING.md` → "Effort".** Effort by tier for subagents and Codex. Tier 3 raises every agent to `high`, and Codex round 1 to `xhigh`. Low is never used. `xhigh` and `max` need the human's approval every time. The lead session's own effort stays the human's choice.
+- **`LEAD.md` → "Responding to review findings".** Fix with the smallest change that works. A P2 is a decision, not an order. The human decides first on a schema change, migration, new API or new dependency. A finding about your own fix means the fix was wrong: redo it from the original finding or revert it, don't patch on top. After two failed attempts at the same fix, stop and use `debugger` or ask the human.
+
+**Added (`effort-guard` add-on)**
+- A `PreToolUse` hook that shows each subagent's and each Codex review's effort in the terminal (`⚙ Effort: code-reviewer → high (its definition)`). It asks permission for `xhigh`, `max` or `low`. Add it with `--add effort-guard`.
+
+**Changed (`codex-review`)**
+- **Later rounds review only the fixes.** A working-tree review saves what it saw as a local ref, `refs/codex-review/<run>`, using a temporary index, so the index, `HEAD` and branches are untouched. It prints the next round's command, `code <that ref>`. The snapshot, the diff and the next round's starting point now come from that one commit. Refs are pruned after 30 days.
+- **`--effort medium|high|xhigh`.** `low` is refused. `/codex-review` uses `high`, and `xhigh` only for round 1 of a Tier 3 review, with approval.
+- **`/codex-review` closes the loop.** A new finding in a later round that isn't about the fixes is deferred and listed for the human. Claude can no longer "start a new review" to keep going. A finding about a fix means redo it, not patch it.
+
 ## 0.9.1 — 2026-12-06
 **Changed (`codex-review`)**
 - **The secret tripwire names the files.** It lists the files each value was found in, never the value, so you can tell a pasted key from a harmless ID. It used to give only the key names.

@@ -3,6 +3,7 @@ name: ai-engineer
 description: Design or review LLM features (prompts, retrieval/RAG, tool use, agent behavior, evals, guardrails, and model cost). Use when a change adds or modifies anything that calls a language model. Read-only.
 tools: Read, Grep, Glob
 model: inherit
+effort: high
 ---
 
 # AI Engineer

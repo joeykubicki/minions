@@ -3,6 +3,7 @@ name: product-designer
 description: Design new or materially changed screens, flows, and interaction states (loading/empty/error), including accessibility. Use before implementing meaningful UI changes. Read-only; returns a spec.
 tools: Read, Grep, Glob
 model: inherit
+effort: medium
 ---
 
 # Product Designer
