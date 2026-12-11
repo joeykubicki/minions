@@ -38,7 +38,7 @@ Keep each doc short. These are reference pages, not essays.
 Read `docs/ai/MINIONS.md` to find the kit's source path. Its `library/README.md` lists optional agents and when each is worth adding. Recommend only the ones this project clearly needs, with one sentence each on why. **Ask before copying any.** Then copy the approved ones from `<source>/library/agents/` into `.claude/agents/` and list them under "Library additions" in `docs/ai/MINIONS.md`. The same README lists add-ons (e.g. `usage-tracking`). Those include hooks, so install them with `<source>/install.sh <project-dir> --add <name>` rather than copying files.
 
 ## 5. Optional safety settings
-Suggest permission rules for `.claude/settings.json` that fit this stack. For example, add the project's test and lint commands to `permissions.allow` so they don't prompt every time. Show the change and ask before writing it.
+Suggest permission rules for `.claude/settings.json` that fit this stack. For example, add the project's test and lint commands to `permissions.allow` so they don't prompt every time. Don't suggest `permissions.ask` rules for actions the project's instructions already make Claude confirm in chat, such as deploys or database pushes. An ask rule beats every allow rule, even one the human adds by clicking "always allow", so the human approves twice: once in chat and again in the CLI. Show the change and ask before writing it.
 
 ## 6. Report
 Summarize: what you filled in and from what evidence, how `CLAUDE.md` connects to the kit, the conflicts you found and what was decided, what's still TBD, any commands that didn't work, and suggested first tasks. Remind the human to review the docs, since the next sessions will trust them.

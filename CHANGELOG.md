@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — 2026-12-12
+From Expedition and aaf-portal: every approved deploy or database push prompted twice, once in chat and again in the CLI. `/project-setup` had suggested `permissions.ask` rules for them, and an ask rule beats any allow rule, so clicking "always allow" never stopped the second prompt.
+
+**Changed (core)**
+- **`/project-setup`:** doesn't suggest `permissions.ask` rules for actions the project's instructions already make Claude confirm in chat, and says why.
+
 ## 0.11.0 — 2026-12-10
 Fix the rule, not the scenario, and re-reviews that check fixes. From a study of aaf-portal's 20 Codex reviews. About 27 of 37 later-round findings were the same rule broken on another path: Claude fixed the exact scenario Codex described, and the next round found the next path. In TASK-001, five findings came back 3–4 rounds in a row (account linking went F4 → R2-01 → R3-02 → R4 F2), and the fix commit was 1,207 lines. About 3 raised a finding the human had deferred. Only 2 of the 20 runs ended in a pass. Claude's own reviewers aren't the gap: in TASK-001 they ran first and passed, and Codex round 1 still found two real P1s, so round 1 stays at `high`.
 
